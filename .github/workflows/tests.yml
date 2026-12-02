@@ -26,3 +26,20 @@ jobs:
 
       - name: Linter
         run: poetry run ruff check .
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # tout l'historique, pas seulement le dernier commit
+
+      - name: Détecter les secrets (gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITLEAKS_CONFIG: .gitleaks.toml
+          # Exigé depuis une mise à jour cassante de l'action pour scanner
+          # une pull request — sans lui, l'étape échoue avant même de
+          # scanner quoi que ce soit (pas un secret détecté, juste un
+          # token manquant).
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
