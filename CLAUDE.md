@@ -322,6 +322,27 @@ régulièrement ou doit apparaître dans une interface, c'est une table.
 ## Conventions techniques
 
 - **Python**, **Poetry** (`pyproject.toml`, `poetry.lock` — le lock est versionné).
+- **Docstrings au format NumPy** (`Parameters`, `Returns`, `Raises`, `Examples` — sections
+  présentes seulement quand elles apportent quelque chose). Exemple :
+
+  ```python
+  def calculer_moyenne(valeurs, pondérations=None):
+      """Calcule la moyenne arithmétique ou pondérée d'une séquence.
+
+      Parameters
+      ----------
+      valeurs : array_like
+          Valeurs d'entrée à moyenner.
+      pondérations : array_like, optional
+          Poids associés à chaque valeur. Par défaut, toutes les valeurs
+          ont le même poids.
+
+      Returns
+      -------
+      float
+          La moyenne calculée.
+      """
+  ```
 - **Idempotence** : réexécuter le pipeline ne doit jamais dupliquer de données.
 - **Le run incrémental doit être déclenchable de l'extérieur**, puisque n8n l'appellera. Le point
   d'entrée démarre l'exécution et répond immédiatement ; il n'attend pas la fin du traitement,
