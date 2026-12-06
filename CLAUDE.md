@@ -41,6 +41,10 @@ propre. La vitesse de livraison n'est pas le critère.
   demande. Repérer la dead code existante plutôt que la supprimer sans le signaler.
 - **Critère de vérification avant de considérer une étape terminée.** Pour les transformations
   pures du pipeline (étapes 1, 3, 6), écrire le test qui la caractérise avant de l'implémenter.
+- **Une fonction, une action.** Scinder plutôt que mélanger deux responsabilités dans la même
+  fonction — construire une donnée et l'utiliser, par exemple. Signal qu'il faut scinder : une
+  partie serait pure et testable isolément, l'autre non (appel réseau, effet de bord). C'est
+  aussi ce qui rend la partie pure testable unitairement sans mock.
 
 ## Vocabulaire
 
