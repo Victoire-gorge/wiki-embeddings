@@ -85,6 +85,26 @@ fournit la vérité terrain permettant de savoir ce que l'index approximatif lai
 le paramètre le plus coûteux à faire varier, puisqu'il impose de tout réembedder — d'où l'intérêt
 de conserver le wikitext brut en base, qui permet de re-découper sans re-télécharger.
 
+### Coût mesuré pour une configuration candidate
+
+Mesuré le 2026-12-06 sur l'export complet (`data/exports/export-wiki.xml`, 6 400 pages de
+contenu, namespace 0, hors redirections), avec `cible=500`, `plancher=50` (valeurs reprises des
+notebooks d'exploration 03 et 05) — **pas encore une calibration au sens de ce document** : elle
+supposerait de comparer plusieurs configurations sur le jeu annoté (voir ci-dessus), qui n'existe
+pas encore. Ce qui suit situe seulement l'ordre de grandeur du coût, en utilisant les vraies
+fonctions de production (`app.domain.unit_construction.build_page_units`), pas une simulation.
+
+| | |
+|---|---|
+| pages produisant au moins une unité | 4 544 / 6 400 |
+| unités | 68 433 |
+| tokens | 19 395 578 |
+| coût d'un backfill complet (`text-embedding-3-small`, 0,02 $/1M tokens) | ≈ 0,39 $ |
+
+Négligeable même pour un backfill complet sur tout le corpus. Le coût n'a donc pas vocation à
+peser dans le choix final de `cible`/`plancher` : ce choix doit rester guidé par la qualité des
+unités produites, mesurée sur le jeu annoté, pas par la dépense.
+
 ## Quand refaire la calibration
 
 - **Changement de modèle d'embeddings** : tous les seuils deviennent caducs. Les scores de deux
