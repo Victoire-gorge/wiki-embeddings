@@ -134,7 +134,7 @@ visible sans jamais faire planter le run entier :
 | `candidate_id` | bigint PK | |
 | `page_a`, `page_b` | bigint FK | contrainte `CHECK (page_a < page_b)` + unicité de la paire |
 | `score` | real | |
-| `status` | text | `nouveau`, `confirmé`, `rejeté`, `fusionné` |
+| `status` | text | `new`, `confirmed`, `rejected`, `merged` |
 | `model_name` | text | les scores dépendent du modèle |
 | `run_id` | bigint FK | |
 | `first_seen_at`, `updated_at` | timestamptz | |
@@ -142,10 +142,29 @@ visible sans jamais faire planter le run entier :
 **`candidate_evidence`** — `candidate_id`, `unit_a`, `unit_b`, `score`. Même normalisation
 d'ordre. Un score seul est inexploitable pour la personne qui doit décider.
 
-**`runs`** — `run_id`, `started_at`, `finished_at`, `watermark`, `pages_scanned`,
-`units_created`, `units_embedded`, `status`.
+**`runs`** — une ligne par exécution du pipeline.
 
-**`run_errors`** — `error_id`, `run_id`, `page_id`, `step`, `message`, `occurred_at`.
+| colonne | type | note |
+|---|---|---|
+| `run_id` | bigint PK | identité auto-incrémentée — pas dérivé d'un contenu, juste un numéro de séquence |
+| `started_at` | timestamptz | |
+| `finished_at` | timestamptz | `NULL` tant que le run n'est pas terminé |
+| `watermark` | timestamptz | curseur de l'étape 1 — point jusqu'où les pages ont été scannées |
+| `pages_scanned` | int | |
+| `units_created` | int | |
+| `units_embedded` | int | |
+| `status` | text | `running`, `success`, `failed` |
+
+**`run_errors`** — une ligne par échec survenu pendant un run.
+
+| colonne | type | note |
+|---|---|---|
+| `error_id` | bigint PK | identité auto-incrémentée |
+| `run_id` | bigint FK | |
+| `page_id` | bigint FK | `NULL` si l'erreur ne concerne pas une page précise (ex. API wiki injoignable) |
+| `step` | text | nom de l'étape du pipeline où l'erreur est survenue |
+| `message` | text | |
+| `occurred_at` | timestamptz | |
 
 ### Qdrant — index jetable
 
