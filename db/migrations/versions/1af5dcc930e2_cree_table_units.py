@@ -21,7 +21,7 @@ def upgrade() -> None:
         """
         CREATE TABLE units (
             unit_id uuid PRIMARY KEY,
-            page_id bigint NOT NULL REFERENCES pages (page_id) ON DELETE CASCADE,
+            page_id bigint NOT NULL REFERENCES pages (page_id),
             unit_type text NOT NULL,
             unit_index int NOT NULL,
             heading text,
