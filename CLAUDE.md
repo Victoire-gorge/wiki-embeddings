@@ -92,6 +92,26 @@ sur un index GIN.
 dans le payload Qdrant. La liste des colonnes promues et celle des champs du payload sont la
 même liste, définie à un seul endroit du code.
 
+**`properties` stocke un dict aplati, jamais la réponse brute de `smwbrowse`.** L'API SMW
+(`action=smwbrowse`) répond par propriété avec une structure imbriquée
+(`{"property": ..., "dataitem": [{"type": N, "item": ...}], "direction": "direct"|"inverse"}`) —
+vérifié empiriquement sur le wiki réel. L'étape 2 doit la transformer en `{nom_propriété:
+valeur(s)}` avant écriture, pour que `properties->>'clé'` reste une lecture directe.
+
+**Chaque propriété est optionnelle.** Le vocabulaire varie selon le type de page (mesuré : une
+propriété universelle sur l'échantillon, `production` absente sur certaines pages où elle serait
+attendue) — le code d'extraction ne doit jamais supposer qu'une clé existe.
+
+**Deux niveaux de garde-fou face à une réponse SMW inattendue**, pour qu'une page atypique soit
+visible sans jamais faire planter le run entier :
+
+- **valeur inattendue** (ex. un `page_type` jamais vu, ou absent d'une page qui devrait l'avoir) →
+  logger, continuer le traitement de la page ;
+- **structure inattendue** (ex. `dataitem` absent de la réponse, ou une propriété réputée
+  mono-valuée qui en renvoie plusieurs) → lever une erreur explicite, journalisée dans
+  `run_errors` — un changement de structure peut signifier que le reste de l'extraction pour
+  cette page n'est plus fiable.
+
 **`units`** — une ligne par unité vectorisée.
 
 | colonne | type | note |
@@ -392,6 +412,18 @@ D'autres types sont admis s'ils clarifient l'intention. Un changement incompatib
 `!` après le type (`feat!:`) ou une ligne `BREAKING CHANGE:` dans le corps.
 
 ## Commandes
+
+**Migrations (Alembic)**, contenu des migrations en SQL brut (`op.execute(...)`), pas le DSL
+`op.create_table` — ce projet n'a pas de modèles SQLAlchemy, et le SQL brut couvre nativement les
+colonnes générées, `CHECK` et index GIN du schéma. L'URL de connexion vient de
+`app.config.settings`, pas de `alembic.ini`.
+
+```
+docker compose run --rm app python -m alembic revision -m "message"   # nouvelle migration (vide)
+docker compose run --rm app python -m alembic upgrade head            # appliquer
+docker compose run --rm app python -m alembic downgrade -1            # revenir d'un cran
+docker compose run --rm app python -m alembic current                 # version appliquée
+```
 
 À compléter au fur et à mesure.
 

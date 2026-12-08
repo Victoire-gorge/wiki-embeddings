@@ -46,7 +46,6 @@ python-version
 
 # Data, DB, exports
 /data/
-/db/
 /exports/
 
 # Logs
