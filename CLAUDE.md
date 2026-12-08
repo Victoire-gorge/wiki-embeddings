@@ -41,6 +41,10 @@ propre. La vitesse de livraison n'est pas le critère.
   demande. Repérer la dead code existante plutôt que la supprimer sans le signaler.
 - **Critère de vérification avant de considérer une étape terminée.** Pour les transformations
   pures du pipeline (étapes 1, 3, 6), écrire le test qui la caractérise avant de l'implémenter.
+- **Une fonction, une action.** Scinder plutôt que mélanger deux responsabilités dans la même
+  fonction — construire une donnée et l'utiliser, par exemple. Signal qu'il faut scinder : une
+  partie serait pure et testable isolément, l'autre non (appel réseau, effet de bord). C'est
+  aussi ce qui rend la partie pure testable unitairement sans mock.
 
 ## Vocabulaire
 
@@ -322,6 +326,27 @@ régulièrement ou doit apparaître dans une interface, c'est une table.
 ## Conventions techniques
 
 - **Python**, **Poetry** (`pyproject.toml`, `poetry.lock` — le lock est versionné).
+- **Docstrings au format NumPy** (`Parameters`, `Returns`, `Raises`, `Examples` — sections
+  présentes seulement quand elles apportent quelque chose). Exemple :
+
+  ```python
+  def calculer_moyenne(valeurs, pondérations=None):
+      """Calcule la moyenne arithmétique ou pondérée d'une séquence.
+
+      Parameters
+      ----------
+      valeurs : array_like
+          Valeurs d'entrée à moyenner.
+      pondérations : array_like, optional
+          Poids associés à chaque valeur. Par défaut, toutes les valeurs
+          ont le même poids.
+
+      Returns
+      -------
+      float
+          La moyenne calculée.
+      """
+  ```
 - **Idempotence** : réexécuter le pipeline ne doit jamais dupliquer de données.
 - **Le run incrémental doit être déclenchable de l'extérieur**, puisque n8n l'appellera. Le point
   d'entrée démarre l'exécution et répond immédiatement ; il n'attend pas la fin du traitement,
