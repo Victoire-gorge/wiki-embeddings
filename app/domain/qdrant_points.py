@@ -7,13 +7,17 @@ from app.domain.embedding import Vector
 from app.domain.qdrant_collection import DENSE_VECTOR_NAME, PAYLOAD_FIELDS
 
 
-def build_payload(page_id: int, unit_type: str = "section") -> dict:
+def build_payload(page_id: int, lang: str, unit_type: str = "section") -> dict:
     """Construit le payload Qdrant d'une unité.
 
-    Volontairement réduit à `page_id` et `unit_type` ici : `lang`,
-    `page_type` et `production` viennent des propriétés de la page, pas
-    de l'unité elle-même — à ajouter ici (et nulle part ailleurs) quand
-    cette donnée existera en Python (étapes 1-2, pas encore écrites).
+    `lang` est une propriété du wiki interrogé, pas du contenu de la page
+    (CLAUDE.md : « colonne réelle : vient du wiki interrogé, pas des
+    propriétés ») — connue dès aujourd'hui, contrairement à `page_type` et
+    `production` qui viennent des propriétés SMW et n'existeront en Python
+    qu'aux étapes 1-2 (pas encore écrites), donc absentes d'ici pour
+    l'instant. Obligatoire, pas de défaut : une unité réelle a toujours une
+    langue connue, un défaut silencieux masquerait un appelant qui l'a
+    oubliée plutôt que de le signaler.
 
     L'assertion vérifie que les clés restent un sous-ensemble de
     `PAYLOAD_FIELDS` (`qdrant_collection.py`) — la même liste sert à
@@ -26,6 +30,8 @@ def build_payload(page_id: int, unit_type: str = "section") -> dict:
     ----------
     page_id : int
         Page à laquelle appartient l'unité.
+    lang : str
+        Langue du wiki interrogé (ex. `"fr"`).
     unit_type : str, optional
         Discriminant du schéma d'unités. `"section"` en v1.
 
@@ -33,7 +39,7 @@ def build_payload(page_id: int, unit_type: str = "section") -> dict:
     -------
     dict
     """
-    payload = {"page_id": page_id, "unit_type": unit_type}
+    payload = {"page_id": page_id, "lang": lang, "unit_type": unit_type}
     cles_inconnues = set(payload) - set(PAYLOAD_FIELDS)
     assert not cles_inconnues, f"clés hors de PAYLOAD_FIELDS : {cles_inconnues}"
     return payload
