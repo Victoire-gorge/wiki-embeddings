@@ -1,9 +1,7 @@
 from logging.config import fileConfig
 
-from sqlalchemy import engine_from_config
-from sqlalchemy import pool
-
 from alembic import context
+from sqlalchemy import engine_from_config, pool
 
 from app.config.settings import settings
 
@@ -22,9 +20,8 @@ if config.config_file_name is not None:
 # psycopg2 (dialecte par défaut de "postgresql://", absent de ce projet) — ne
 # change rien côté application, qui se connecte directement via psycopg sans
 # passer par SQLAlchemy.
-config.set_main_option(
-    "sqlalchemy.url", settings.database_url.replace("postgresql://", "postgresql+psycopg://", 1)
-)
+url = settings.database_url.replace("postgresql://", "postgresql+psycopg://", 1)
+config.set_main_option("sqlalchemy.url", url)
 
 # add your model's MetaData object here
 # for 'autogenerate' support
