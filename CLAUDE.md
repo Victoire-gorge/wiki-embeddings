@@ -413,6 +413,18 @@ D'autres types sont admis s'ils clarifient l'intention. Un changement incompatib
 
 ## Commandes
 
+**Migrations (Alembic)**, contenu des migrations en SQL brut (`op.execute(...)`), pas le DSL
+`op.create_table` — ce projet n'a pas de modèles SQLAlchemy, et le SQL brut couvre nativement les
+colonnes générées, `CHECK` et index GIN du schéma. L'URL de connexion vient de
+`app.config.settings`, pas de `alembic.ini`.
+
+```
+docker compose run --rm app python -m alembic revision -m "message"   # nouvelle migration (vide)
+docker compose run --rm app python -m alembic upgrade head            # appliquer
+docker compose run --rm app python -m alembic downgrade -1            # revenir d'un cran
+docker compose run --rm app python -m alembic current                 # version appliquée
+```
+
 À compléter au fur et à mesure.
 
 ## Ce qu'il ne faut pas faire
