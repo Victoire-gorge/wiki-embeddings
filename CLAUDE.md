@@ -134,7 +134,7 @@ visible sans jamais faire planter le run entier :
 | `candidate_id` | bigint PK | |
 | `page_a`, `page_b` | bigint FK | contrainte `CHECK (page_a < page_b)` + unicité de la paire |
 | `score` | real | |
-| `status` | text | `nouveau`, `confirmé`, `rejeté`, `fusionné` |
+| `status` | text | `new`, `confirmed`, `rejected`, `merged` |
 | `model_name` | text | les scores dépendent du modèle |
 | `run_id` | bigint FK | |
 | `first_seen_at`, `updated_at` | timestamptz | |
