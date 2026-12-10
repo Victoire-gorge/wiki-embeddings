@@ -98,9 +98,9 @@ même liste, définie à un seul endroit du code.
 vérifié empiriquement sur le wiki réel. L'étape 2 doit la transformer en `{nom_propriété:
 valeur(s)}` avant écriture, pour que `properties->>'clé'` reste une lecture directe.
 
-**Chaque propriété est optionnelle.** Le vocabulaire varie selon le type de page (mesuré : une
-propriété universelle sur l'échantillon, `production` absente sur certaines pages où elle serait
-attendue) — le code d'extraction ne doit jamais supposer qu'une clé existe.
+**Chaque propriété est optionnelle.** Le vocabulaire varie selon le type de page (mesuré sur 300
+pages réelles, 2026-12-10 : `page_type` présent sur 291/300, `production` absente sur certaines
+pages où elle serait attendue) — le code d'extraction ne doit jamais supposer qu'une clé existe.
 
 **Les propriétés internes à SMW sont écartées avant l'aplatissement.** Mesuré sur un exemple réel
 (page `Vidéo`) : une bonne moitié des propriétés renvoyées par `smwbrowse` sont du bookkeeping
@@ -117,6 +117,17 @@ nom réel côté wiki évite de propager du français verbeux dans le reste du c
 est un jour renommée côté wiki, la table de correspondance ne retrouve plus la clé attendue — géré
 par le garde-fou « valeur inattendue » ci-dessous (absence détectée et journalisée), pas par une
 résolution automatique du renommage, qui serait une spéculation non justifiée.
+
+**`page_type` mélange le type de contenu avec un rôle de navigation optionnel.** Mesuré sur 300
+pages réelles (2026-12-10) : 6 pages (2 %) ont un `page_type` à plusieurs valeurs, jamais deux
+vrais types entre eux — toujours un vrai type combiné à `Portail thématique` (page qui joue aussi
+un rôle de hub de navigation vers un thème, ex. `Agroécologie`) ou à `Page en cours de rédaction`
+(statut éditorial). Ces deux valeurs sont retirées avant de vérifier que `page_type` reste
+mono-valué (`_MODIFICATEURS_PAGE_TYPE` dans `app/domain/smw_properties.py`) ; l'information
+elle-même n'est conservée nulle part ailleurs aujourd'hui, faute d'usage identifié — à revisiter
+si on veut un jour exclure les portails du dédoublonnage, ou au contraire les cibler en priorité
+pour la recommandation d'articles (compléter un portail qui manque de contenu lié). Voir
+`docs/todo.md`.
 
 **Deux niveaux de garde-fou face à une réponse SMW inattendue**, pour qu'une page atypique soit
 visible sans jamais faire planter le run entier :

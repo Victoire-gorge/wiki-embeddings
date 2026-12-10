@@ -24,6 +24,17 @@ _RENOMMAGE = {
     "A_un_type_de_production": "production",
 }
 
+# `page_type` mélange deux informations : le type de contenu réel, et un
+# rôle optionnel superposé. Mesuré sur 300 pages réelles (2026-12-10) : les
+# 6 pages où `page_type` a plusieurs valeurs combinent toutes un vrai type
+# avec l'une de ces deux étiquettes — jamais deux vrais types entre eux.
+# Retirées avant de vérifier que `page_type` reste mono-valué ; l'info
+# elle-même n'est pas conservée ailleurs (voir CLAUDE.md).
+_MODIFICATEURS_PAGE_TYPE = {
+    "Portail thématique",
+    "Page en cours de rédaction",
+}
+
 
 class StructureSmwInattendue(Exception):
     """Levée quand la réponse `smwbrowse` ne respecte pas la forme attendue.
@@ -52,8 +63,9 @@ def flatten_smw_properties(raw_properties: list[dict]) -> dict[str, str | list[s
     ------
     StructureSmwInattendue
         Si un élément n'a pas la forme attendue (`property` ou `dataitem`
-        absent, `dataitem` sans `item`), ou si `page_type` — réputée
-        mono-valuée — a plusieurs valeurs.
+        absent, `dataitem` sans `item`), ou si `page_type` a plusieurs
+        valeurs après avoir retiré les modificateurs connus
+        (`_MODIFICATEURS_PAGE_TYPE`).
     """
     plat: dict[str, str | list[str]] = {}
     for propriete in raw_properties:
@@ -77,8 +89,12 @@ def flatten_smw_properties(raw_properties: list[dict]) -> dict[str, str | list[s
             continue
 
         nom = _RENOMMAGE.get(nom, nom)
-        if nom == "page_type" and len(valeurs) > 1:
-            raise StructureSmwInattendue("'page_type' a plusieurs valeurs")
+        if nom == "page_type":
+            valeurs = [v for v in valeurs if v not in _MODIFICATEURS_PAGE_TYPE]
+            if len(valeurs) > 1:
+                raise StructureSmwInattendue("'page_type' a plusieurs valeurs")
+            if not valeurs:
+                continue
 
         plat[nom] = valeurs[0] if len(valeurs) == 1 else valeurs
 

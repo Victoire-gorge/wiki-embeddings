@@ -75,3 +75,35 @@ def test_flatten_leve_une_erreur_si_page_type_a_plusieurs_valeurs():
 def test_flatten_ignore_une_propriete_sans_valeur():
     brut = [{"property": "A_un_test", "dataitem": []}]
     assert flatten_smw_properties(brut) == {}
+
+
+def _page_type(valeurs: list[str]) -> list[dict]:
+    return [
+        {
+            "property": "A_un_type_de_page",
+            "dataitem": [{"type": 2, "item": v} for v in valeurs],
+        }
+    ]
+
+
+def test_flatten_retire_le_modificateur_portail_thematique():
+    plat = flatten_smw_properties(_page_type(["Fiche technique", "Portail thématique"]))
+    assert plat["page_type"] == "Fiche technique"
+
+
+def test_flatten_retire_le_modificateur_page_en_cours_de_redaction():
+    plat = flatten_smw_properties(
+        _page_type(["Retour d'expérience", "Page en cours de rédaction"])
+    )
+    assert plat["page_type"] == "Retour d'expérience"
+
+
+def test_flatten_retire_les_deux_modificateurs_a_la_fois():
+    valeurs = ["Fiche technique", "Portail thématique", "Page en cours de rédaction"]
+    plat = flatten_smw_properties(_page_type(valeurs))
+    assert plat["page_type"] == "Fiche technique"
+
+
+def test_flatten_omet_page_type_si_seuls_des_modificateurs_sont_presents():
+    plat = flatten_smw_properties(_page_type(["Portail thématique"]))
+    assert "page_type" not in plat
