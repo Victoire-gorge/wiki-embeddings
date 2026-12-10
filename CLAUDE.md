@@ -98,19 +98,53 @@ même liste, définie à un seul endroit du code.
 vérifié empiriquement sur le wiki réel. L'étape 2 doit la transformer en `{nom_propriété:
 valeur(s)}` avant écriture, pour que `properties->>'clé'` reste une lecture directe.
 
-**Chaque propriété est optionnelle.** Le vocabulaire varie selon le type de page (mesuré : une
-propriété universelle sur l'échantillon, `production` absente sur certaines pages où elle serait
-attendue) — le code d'extraction ne doit jamais supposer qu'une clé existe.
+**Chaque propriété est optionnelle.** Le vocabulaire varie selon le type de page (mesuré sur 300
+pages réelles, 2026-12-10 : `page_type` présent sur 291/300, `production` absente sur certaines
+pages où elle serait attendue) — le code d'extraction ne doit jamais supposer qu'une clé existe.
+
+**Les propriétés internes à SMW sont écartées avant l'aplatissement.** Mesuré sur un exemple réel
+(page `Vidéo`) : une bonne moitié des propriétés renvoyées par `smwbrowse` sont du bookkeeping
+SMW/MediaWiki (`___PAGEID`, `___NREV`, `_MDAT`, `__wikisearch_*`...), préfixées par `_` ou `__`,
+jamais saisies par un éditeur — certaines font doublon avec des colonnes déjà en base
+(`___PAGEID` = `page_id`). Toute clé préfixée `_` est écartée, pas stockée dans `properties`.
+
+**Les propriétés qu'on utilise sont renommées vers un nom interne stable** (`A_un_type_de_page` →
+`page_type`, `A_un_type_de_production` → `production`), via une table de correspondance explicite
+dans le code — pas les ~15 propriétés métier existantes, seulement celles qu'on utilise
+aujourd'hui. Les autres gardent leur nom SMW brut. Raison : les colonnes générées (`page_type`) et
+`PAYLOAD_FIELDS` (`qdrant_collection.py`) utilisent déjà ce nom interne anglais, et le découpler du
+nom réel côté wiki évite de propager du français verbeux dans le reste du code. Si une propriété
+est un jour renommée côté wiki, la table de correspondance ne retrouve plus la clé attendue — géré
+par le garde-fou « valeur inattendue » ci-dessous (absence détectée et journalisée), pas par une
+résolution automatique du renommage, qui serait une spéculation non justifiée.
+
+**`page_type` mélange le type de contenu avec un rôle de navigation optionnel.** Mesuré sur 300
+pages réelles (2026-12-10) : 6 pages (2 %) ont un `page_type` à plusieurs valeurs, jamais deux
+vrais types entre eux — toujours un vrai type combiné à `Portail thématique` (page qui joue aussi
+un rôle de hub de navigation vers un thème, ex. `Agroécologie`) ou à `Page en cours de rédaction`
+(statut éditorial). Ces deux valeurs sont retirées avant de vérifier que `page_type` reste
+mono-valué (`_MODIFICATEURS_PAGE_TYPE` dans `app/domain/smw_properties.py`) ; l'information
+elle-même n'est conservée nulle part ailleurs aujourd'hui, faute d'usage identifié — à revisiter
+si on veut un jour exclure les portails du dédoublonnage, ou au contraire les cibler en priorité
+pour la recommandation d'articles (compléter un portail qui manque de contenu lié). Voir
+`docs/todo.md`.
 
 **Deux niveaux de garde-fou face à une réponse SMW inattendue**, pour qu'une page atypique soit
 visible sans jamais faire planter le run entier :
 
 - **valeur inattendue** (ex. un `page_type` jamais vu, ou absent d'une page qui devrait l'avoir) →
-  logger, continuer le traitement de la page ;
+  journalisée dans `run_errors` (pas seulement un log `stdout` : il faut pouvoir compter ces
+  occurrences après coup), traitement de la page poursuivi ;
 - **structure inattendue** (ex. `dataitem` absent de la réponse, ou une propriété réputée
   mono-valuée qui en renvoie plusieurs) → lever une erreur explicite, journalisée dans
-  `run_errors` — un changement de structure peut signifier que le reste de l'extraction pour
-  cette page n'est plus fiable.
+  `run_errors`, traitement de la page interrompu — un changement de structure peut signifier que
+  le reste de l'extraction pour cette page n'est plus fiable.
+
+**Fin de run (étape 8) : détecter un pic de « valeur inattendue ».** Un `page_type absent` isolé
+est normal (vocabulaire variable par type de page). Un pic soudain sur un run — beaucoup de pages
+d'un coup avec la même anomalie — est le signal qu'une propriété a été renommée côté wiki plutôt
+qu'une variation normale. Pas encore implémenté : nécessite de compter par `step`/`message` dans
+`run_errors` pour le run en cours et de comparer à l'historique des runs précédents.
 
 **`units`** — une ligne par unité vectorisée.
 
