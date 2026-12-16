@@ -75,6 +75,16 @@ def flatten_smw_properties(raw_properties: list[dict]) -> dict[str, str | list[s
         if _est_propriete_interne(nom):
             continue
 
+        # Une même propriété peut apparaître deux fois : une fois où la page
+        # est sujet ("direct", ce qu'elle déclare sur elle-même), une fois où
+        # elle est objet ("inverse", ce que d'autres pages déclarent à son
+        # sujet). Mesuré sur 300 pages réelles (2026-12-10) : 13 pages (4,3 %)
+        # ont les deux pour une même propriété — sans ce filtre, l'ordre
+        # d'itération déciderait silencieusement laquelle écrase l'autre
+        # (voir CLAUDE.md, « direction »).
+        if propriete.get("direction") == "inverse":
+            continue
+
         dataitems = propriete.get("dataitem")
         if dataitems is None:
             raise StructureSmwInattendue(f"'{nom}' sans clé 'dataitem'")

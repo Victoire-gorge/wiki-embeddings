@@ -129,6 +129,29 @@ si on veut un jour exclure les portails du dédoublonnage, ou au contraire les c
 pour la recommandation d'articles (compléter un portail qui manque de contenu lié). Voir
 `docs/todo.md`.
 
+**Seule la direction `direct` est gardée ; `direction: "inverse"` est ignorée.** Une même
+propriété peut apparaître deux fois dans `raw_properties` : une fois où la page interrogée est
+sujette (`direct`, ce qu'elle déclare sur elle-même), une fois où elle est objet (`inverse`, ce
+que *d'autres* pages déclarent à son sujet). Mesuré sur 300 pages réelles (2026-12-10) : 13 pages
+(4,3 %) ont les deux pour une même propriété — sans ce filtre, l'ordre d'itération déciderait
+silencieusement laquelle écrase l'autre dans le dict aplati. Exemple réel (`Agroforesterie`) :
+`A_un_mot-clé` direct = 10 valeurs (les mots-clés de la page elle-même), `A_un_mot-clé` inverse =
+228 valeurs (les autres pages qui la citent comme mot-clé) — deux informations disjointes, pas
+une erreur de doublon à fusionner.
+
+`inverse` n'est pas qu'un détail à écarter : pour une page qui joue un rôle de portail (voir
+`page_type` ci-dessus), `Est_dans_le_portail` en `inverse` est exactement la liste de ses pages
+membres — utile pour la piste de recommandation sur les portails (`docs/todo.md`). Elle n'est pas
+gardée aujourd'hui pour une raison de cohérence, pas de volume : `direct` suit le modèle
+incrémental de l'étape 1 (une page n'est re-scannée que si *elle-même* a été modifiée), alors que
+`inverse` dépend du contenu d'*autres* pages — si une page B retire une référence vers A, c'est
+une édition de B, pas de A, donc la valeur `inverse` stockée sur A ne se rafraîchit pas tant que A
+n'est pas elle-même retraitée. La garder fiable demanderait une invalidation en cascade (retrouver,
+à l'édition d'une page, quelles pages ont une valeur `inverse` affectée) — non implémentée, pas
+justifiée sans usage concret. La donnée n'est pas perdue : elle est re-dérivable à tout moment
+depuis l'API SMW du wiki réel, donc différer ce choix ne coûte rien tant qu'aucune fonctionnalité
+n'en dépend.
+
 **Deux niveaux de garde-fou face à une réponse SMW inattendue**, pour qu'une page atypique soit
 visible sans jamais faire planter le run entier :
 

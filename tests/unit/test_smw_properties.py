@@ -107,3 +107,31 @@ def test_flatten_retire_les_deux_modificateurs_a_la_fois():
 def test_flatten_omet_page_type_si_seuls_des_modificateurs_sont_presents():
     plat = flatten_smw_properties(_page_type(["Portail thématique"]))
     assert "page_type" not in plat
+
+
+def test_flatten_ignore_une_propriete_inverse():
+    brut = [
+        {
+            "property": "Est_dans_le_portail",
+            "direction": "inverse",
+            "dataitem": [{"type": 9, "item": "Agroforesterie_en_viticulture#0##"}],
+        }
+    ]
+    assert flatten_smw_properties(brut) == {}
+
+
+def test_flatten_garde_la_valeur_directe_si_propriete_aussi_vue_en_inverse():
+    brut = [
+        {
+            "property": "Est_dans_le_portail",
+            "direction": "direct",
+            "dataitem": [{"type": 9, "item": "Thématiques#0##"}],
+        },
+        {
+            "property": "Est_dans_le_portail",
+            "direction": "inverse",
+            "dataitem": [{"type": 9, "item": "Agroforesterie_en_viticulture#0##"}],
+        },
+    ]
+    plat = flatten_smw_properties(brut)
+    assert plat["Est_dans_le_portail"] == "Thématiques#0##"
