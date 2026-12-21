@@ -57,7 +57,8 @@ def flatten_smw_properties(raw_properties: list[dict]) -> dict[str, str | list[s
     -------
     dict[str, str | list[str]]
         Une valeur scalaire si la propriété n'a qu'un seul `dataitem`, une
-        liste sinon. Les propriétés internes à SMW sont absentes.
+        liste sinon. Les propriétés internes à SMW et celles en direction
+        `inverse` sont absentes.
 
     Raises
     ------
