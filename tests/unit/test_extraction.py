@@ -49,8 +49,31 @@ def test_extraire_pages_saute_une_page_introuvable_sans_compter_comme_echec_rese
     )
     assert [p["title"] for p in pages] == ["B"]
     assert erreurs == [
-        {"step": "assemble_page", "title": "disparue", "message": "disparue"}
+        {
+            "step": "assemble_page",
+            "title": "disparue",
+            "page_id": None,
+            "message": "disparue",
+        }
     ]
+
+
+def test_extraire_pages_ne_garde_jamais_le_page_id_d_une_erreur_d_assemblage():
+    # Même avec un pageid présent dans la réponse, on ne le propage pas :
+    # la page n'a pas été upsertée ce run, le page_id violerait la clé
+    # étrangère de run_errors s'il ne correspond à aucune ligne existante.
+    def core(title, api_url):
+        return {"pageid": 42, "title": title, "ns": 0}
+
+    pages, erreurs = extraire_pages(
+        ["abimee"],
+        lang="fr",
+        api_url="x",
+        fetch_core=core,
+        fetch_properties=_props_vides,
+    )
+    assert pages == []
+    assert erreurs[0]["page_id"] is None
 
 
 def test_extraire_pages_n_appelle_pas_fetch_properties_si_la_page_est_manquante():

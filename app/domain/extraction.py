@@ -45,7 +45,10 @@ def extraire_pages(
     -------
     tuple[list[dict], list[dict]]
         Les pages assemblées, et les erreurs rencontrées (chacune un dict
-        `step`/`title`/`message`, prêt pour `run_errors` — non écrit ici).
+        `step`/`title`/`page_id`/`message`, prêt pour `run_errors` — non
+        écrit ici. `page_id` vaut toujours `None` ici : une page qui échoue
+        à l'assemblage n'a pas été upsertée dans `pages` ce run, un
+        `page_id` non vérifié violerait la clé étrangère de `run_errors`.
 
     Raises
     ------
@@ -68,7 +71,14 @@ def extraire_pages(
             )
         except requests.exceptions.RequestException as erreur:
             echecs_consecutifs += 1
-            erreurs.append({"step": "fetch", "title": title, "message": str(erreur)})
+            erreurs.append(
+                {
+                    "step": "fetch",
+                    "title": title,
+                    "page_id": None,
+                    "message": str(erreur),
+                }
+            )
             if echecs_consecutifs >= MAX_ECHECS_RESEAU_CONSECUTIFS:
                 raise TropDEchecsReseau(
                     f"{MAX_ECHECS_RESEAU_CONSECUTIFS} échecs réseau consécutifs, "
@@ -79,8 +89,17 @@ def extraire_pages(
         try:
             page = assemble_page(raw_core, raw_properties, lang)
         except (PageIntrouvable, StructurePageInattendue) as erreur:
+            # page_id toujours à None, pas raw_core.get("pageid") : une page
+            # qui échoue ici n'a par définition jamais été upsertée dans ce
+            # run, donc ce page_id violerait la clé étrangère de run_errors
+            # s'il ne correspond à aucune ligne pages existante.
             erreurs.append(
-                {"step": "assemble_page", "title": title, "message": str(erreur)}
+                {
+                    "step": "assemble_page",
+                    "title": title,
+                    "page_id": None,
+                    "message": str(erreur),
+                }
             )
             echecs_consecutifs = 0
             continue
