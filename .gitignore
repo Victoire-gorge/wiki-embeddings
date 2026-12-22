@@ -75,6 +75,7 @@ exports/
 # Modèles et caches de modèles
 models/
 .cache/
+.tiktoken_cache/
 *.safetensors
 *.bin
 
