@@ -37,6 +37,10 @@ propre. La vitesse de livraison n'est pas le critère.
 - **Pas d'abstraction ni de configurabilité non demandées.** Le code minimal qui résout le
   problème posé, rien de spéculatif — sur un projet d'apprentissage, du code sur-ingénierié
   enseigne de mauvais réflexes.
+- **Réfléchir avant d'ajouter une dépendance, pas l'éviter par principe.** Une bibliothèque
+  mature pour un problème générique (HTTP, dates, parsing...) vaut mieux qu'une réimplémentation
+  maison ; en ajouter une pour économiser trois lignes est le même sur-ingénierie, déplacé dans
+  `pyproject.toml`.
 - **Diffs chirurgicaux.** Ne pas reformater ou "améliorer" du code adjacent non concerné par la
   demande. Repérer la dead code existante plutôt que la supprimer sans le signaler.
 - **Critère de vérification avant de considérer une étape terminée.** Pour les transformations
