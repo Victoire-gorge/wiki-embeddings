@@ -9,6 +9,7 @@ qui est pure et testée avec de vraies fixtures.
 """
 
 import json
+from datetime import datetime
 
 import requests
 
@@ -89,3 +90,50 @@ def fetch_page_properties(title: str, namespace: int, api_url: str) -> list[dict
     )
     response.raise_for_status()
     return response.json()["query"]["data"]
+
+
+def fetch_recent_changes(since: datetime, api_url: str) -> list[dict]:
+    """Appelle `list=recentchanges` et renvoie tous les changements depuis
+    `since`, en suivant la pagination (`rccontinue`) jusqu'à épuisement.
+
+    Parameters
+    ----------
+    since : datetime
+        Le watermark : point dans le temps depuis lequel chercher les
+        changements (voir CLAUDE.md, « Le curseur n'avance qu'en cas de
+        run complet réussi »).
+    api_url : str
+        URL de `api.php` du wiki interrogé.
+
+    Returns
+    -------
+    list[dict]
+        Les éléments bruts de `query.recentchanges` de tous les lots
+        (forme brute, non interprétée — voir
+        `app.domain.recent_changes.titres_pages_modifiees`).
+
+    Raises
+    ------
+    requests.exceptions.RequestException
+        En cas d'échec réseau ou HTTP (timeout, 5xx...).
+    """
+    params = {
+        "action": "query",
+        "list": "recentchanges",
+        "rcstart": since.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "rcdir": "newer",
+        "rcnamespace": "0",
+        "rcprop": "title|ids|timestamp",
+        "rclimit": "500",
+        "format": "json",
+        "formatversion": "2",
+    }
+    changements: list[dict] = []
+    while True:
+        response = requests.get(api_url, params=params, timeout=_TIMEOUT_SECONDS)
+        response.raise_for_status()
+        data = response.json()
+        changements.extend(data["query"]["recentchanges"])
+        if "continue" not in data:
+            return changements
+        params.update(data["continue"])
