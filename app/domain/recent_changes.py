@@ -3,7 +3,7 @@ pipeline) — transformation pure.
 """
 
 
-def titres_pages_modifiees(raw_recentchanges: list[dict]) -> list[str]:
+def modified_page_titles(raw_recentchanges: list[dict]) -> list[str]:
     """Dédoublonne les titres des changements récents.
 
     Une même page peut apparaître plusieurs fois (plusieurs éditions) : on

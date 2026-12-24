@@ -8,19 +8,19 @@ rencontrées, sans toucher la base — ça reste à écrire.
 
 import requests
 
-from app.domain.pages import PageIntrouvable, StructurePageInattendue, assemble_page
+from app.domain.pages import PageNotFound, UnexpectedPageStructure, assemble_page
 from app.domain.wiki_api import fetch_page_core, fetch_page_properties
 
-MAX_ECHECS_RESEAU_CONSECUTIFS = 5
+MAX_CONSECUTIVE_NETWORK_FAILURES = 5
 
 
-class TropDEchecsReseau(Exception):
-    """Levée après `MAX_ECHECS_RESEAU_CONSECUTIFS` échecs réseau d'affilée —
-    signale une panne du wiki, pas des pages isolées.
+class TooManyNetworkFailures(Exception):
+    """Levée après `MAX_CONSECUTIVE_NETWORK_FAILURES` échecs réseau d'affilée
+    — signale une panne du wiki, pas des pages isolées.
     """
 
 
-def extraire_pages(
+def extract_pages(
     titles: list[str],
     lang: str,
     api_url: str,
@@ -52,8 +52,8 @@ def extraire_pages(
 
     Raises
     ------
-    TropDEchecsReseau
-        Si `MAX_ECHECS_RESEAU_CONSECUTIFS` pages d'affilée échouent au
+    TooManyNetworkFailures
+        Si `MAX_CONSECUTIVE_NETWORK_FAILURES` pages d'affilée échouent au
         niveau réseau. Une page introuvable ou de structure inattendue ne
         compte pas : ces cas concernent une page précise, pas le wiki.
     """
@@ -79,16 +79,16 @@ def extraire_pages(
                     "message": str(erreur),
                 }
             )
-            if echecs_consecutifs >= MAX_ECHECS_RESEAU_CONSECUTIFS:
-                raise TropDEchecsReseau(
-                    f"{MAX_ECHECS_RESEAU_CONSECUTIFS} échecs réseau consécutifs, "
+            if echecs_consecutifs >= MAX_CONSECUTIVE_NETWORK_FAILURES:
+                raise TooManyNetworkFailures(
+                    f"{MAX_CONSECUTIVE_NETWORK_FAILURES} échecs réseau consécutifs, "
                     f"dernier sur '{title}'"
                 ) from erreur
             continue
 
         try:
             page = assemble_page(raw_core, raw_properties, lang)
-        except (PageIntrouvable, StructurePageInattendue) as erreur:
+        except (PageNotFound, UnexpectedPageStructure) as erreur:
             # page_id toujours à None, pas raw_core.get("pageid") : une page
             # qui échoue ici n'a par définition jamais été upsertée dans ce
             # run, donc ce page_id violerait la clé étrangère de run_errors

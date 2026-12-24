@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from app.domain.smw_properties import StructureSmwInattendue, flatten_smw_properties
+from app.domain.smw_properties import UnexpectedSmwStructure, flatten_smw_properties
 
 FIXTURE = Path(__file__).parent.parent / "fixtures" / "smwbrowse_video_sample.json"
 
@@ -43,18 +43,18 @@ def test_flatten_garde_une_liste_pour_une_propriete_multivaluee():
 
 
 def test_flatten_leve_une_erreur_si_dataitem_manque():
-    with pytest.raises(StructureSmwInattendue):
+    with pytest.raises(UnexpectedSmwStructure):
         flatten_smw_properties([{"property": "A_un_test"}])
 
 
 def test_flatten_leve_une_erreur_si_item_manque_dans_un_dataitem():
     brut = [{"property": "A_un_test", "dataitem": [{"type": 2}]}]
-    with pytest.raises(StructureSmwInattendue):
+    with pytest.raises(UnexpectedSmwStructure):
         flatten_smw_properties(brut)
 
 
 def test_flatten_leve_une_erreur_si_property_manque():
-    with pytest.raises(StructureSmwInattendue):
+    with pytest.raises(UnexpectedSmwStructure):
         flatten_smw_properties([{"dataitem": [{"type": 2, "item": "x"}]}])
 
 
@@ -68,7 +68,7 @@ def test_flatten_leve_une_erreur_si_page_type_a_plusieurs_valeurs():
             ],
         }
     ]
-    with pytest.raises(StructureSmwInattendue):
+    with pytest.raises(UnexpectedSmwStructure):
         flatten_smw_properties(brut)
 
 

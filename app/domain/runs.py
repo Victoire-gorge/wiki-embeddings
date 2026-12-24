@@ -1,14 +1,16 @@
-"""Création d'une ligne `runs` (début d'un run du pipeline).
+"""Gestion du cycle de vie d'une ligne `runs`.
 
-Volontairement minimal : une seule action (créer la ligne et renvoyer son
-identité), pas de gestion de fin de run (étape 8 — `status`, `finished_at`,
-agrégats — non construite ici).
+`start_run`/`finish_run` encadrent un run : une action chacune, pas de
+logique d'agrégation (étape 8 — pic d'anomalies, par exemple — non
+construite ici). `last_watermark` lit le point de départ du prochain run.
 """
+
+from datetime import datetime
 
 import psycopg
 
 
-def demarrer_run(conn: psycopg.Connection) -> int:
+def start_run(conn: psycopg.Connection) -> int:
     """Crée une ligne `runs` en statut `running` et renvoie son `run_id`.
 
     Parameters
@@ -24,3 +26,63 @@ def demarrer_run(conn: psycopg.Connection) -> int:
     with conn.cursor() as cur:
         cur.execute("INSERT INTO runs (status) VALUES ('running') RETURNING run_id")
         return cur.fetchone()[0]
+
+
+def last_watermark(conn: psycopg.Connection) -> datetime | None:
+    """Renvoie le watermark du dernier run réussi, ou `None` s'il n'y en a
+    aucun (premier run).
+
+    Parameters
+    ----------
+    conn : psycopg.Connection
+        Connexion ouverte vers PostgreSQL.
+
+    Returns
+    -------
+    datetime | None
+    """
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT watermark FROM runs WHERE status = 'success' "
+            "ORDER BY run_id DESC LIMIT 1"
+        )
+        row = cur.fetchone()
+        return row[0] if row else None
+
+
+def finish_run(
+    conn: psycopg.Connection,
+    run_id: int,
+    status: str,
+    *,
+    watermark: datetime | None = None,
+    pages_scanned: int = 0,
+) -> None:
+    """Clôt une ligne `runs`.
+
+    Parameters
+    ----------
+    conn : psycopg.Connection
+        Connexion ouverte vers PostgreSQL. Ne commit pas : à la charge de
+        l'appelant.
+    run_id : int
+        Identité d'une ligne créée par `start_run`.
+    status : str
+        `'success'` ou `'failed'`.
+    watermark : datetime, optional
+        Nouveau curseur, seulement si `status == 'success'` — le laisser à
+        `None` sur un échec pour ne pas faire avancer le curseur (CLAUDE.md,
+        « le curseur n'avance qu'en cas de run complet réussi »).
+    pages_scanned : int, optional
+        Nombre de titres identifiés par l'étape 1 pour ce run.
+    """
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            UPDATE runs
+            SET status = %s, finished_at = now(), watermark = %s,
+                pages_scanned = %s
+            WHERE run_id = %s
+            """,
+            (status, watermark, pages_scanned, run_id),
+        )

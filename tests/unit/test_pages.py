@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from app.domain.pages import PageIntrouvable, StructurePageInattendue, assemble_page
+from app.domain.pages import PageNotFound, UnexpectedPageStructure, assemble_page
 
 FIXTURES = Path(__file__).parent.parent / "fixtures"
 
@@ -48,7 +48,7 @@ def test_assemble_page_sans_langlinks_ni_categories_renvoie_des_listes_vides():
 def test_assemble_page_leve_page_introuvable_si_la_page_a_disparu():
     raw_core = _page_brute("query_page_missing.json")
 
-    with pytest.raises(PageIntrouvable):
+    with pytest.raises(PageNotFound):
         assemble_page(raw_core, raw_properties=[], lang="fr")
 
 
@@ -56,5 +56,5 @@ def test_assemble_page_leve_structure_inattendue_si_un_champ_essentiel_manque():
     # Jamais observé en pratique — cas fabriqué pour vérifier le garde-fou.
     raw_core = {"pageid": 1, "title": "Exemple", "ns": 0, "fullurl": "https://x"}
 
-    with pytest.raises(StructurePageInattendue):
+    with pytest.raises(UnexpectedPageStructure):
         assemble_page(raw_core, raw_properties=[], lang="fr")

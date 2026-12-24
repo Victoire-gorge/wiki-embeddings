@@ -127,7 +127,7 @@ pages réelles (2026-12-10) : 6 pages (2 %) ont un `page_type` à plusieurs vale
 vrais types entre eux — toujours un vrai type combiné à `Portail thématique` (page qui joue aussi
 un rôle de hub de navigation vers un thème, ex. `Agroécologie`) ou à `Page en cours de rédaction`
 (statut éditorial). Ces deux valeurs sont retirées avant de vérifier que `page_type` reste
-mono-valué (`_MODIFICATEURS_PAGE_TYPE` dans `app/domain/smw_properties.py`) ; l'information
+mono-valué (`_PAGE_TYPE_MODIFIERS` dans `app/domain/smw_properties.py`) ; l'information
 elle-même n'est conservée nulle part ailleurs aujourd'hui, faute d'usage identifié — à revisiter
 si on veut un jour exclure les portails du dédoublonnage, ou au contraire les cibler en priorité
 pour la recommandation d'articles (compléter un portail qui manque de contenu lié). Voir
@@ -447,6 +447,10 @@ régulièrement ou doit apparaître dans une interface, c'est une table.
           La moyenne calculée.
       """
   ```
+- **Noms de fonctions, classes et constantes exportées en anglais**, comme le schéma SQL et le
+  code existant (`assemble_page`, `PageNotFound`, `flatten_smw_properties`). Les variables
+  locales et les paramètres peuvent rester en français (`cible`, `plancher`). Les docstrings et
+  commentaires restent en français.
 - **Idempotence** : réexécuter le pipeline ne doit jamais dupliquer de données.
 - **Le run incrémental doit être déclenchable de l'extérieur**, puisque n8n l'appellera. Le point
   d'entrée démarre l'exécution et répond immédiatement ; il n'attend pas la fin du traitement,

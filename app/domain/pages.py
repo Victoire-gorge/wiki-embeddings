@@ -7,7 +7,7 @@ from __future__ import annotations
 from app.domain.smw_properties import flatten_smw_properties
 
 
-class PageIntrouvable(Exception):
+class PageNotFound(Exception):
     """La page n'existe plus côté wiki (`missing` dans la réponse `action=query`).
 
     Peut arriver si elle a été supprimée ou renommée entre le listing de
@@ -15,10 +15,10 @@ class PageIntrouvable(Exception):
     """
 
 
-class StructurePageInattendue(Exception):
+class UnexpectedPageStructure(Exception):
     """La réponse `action=query` d'une page non manquante n'a pas la forme
     attendue (champ absent) — signale un changement de l'API, pas une page
-    atypique (voir `PageIntrouvable` pour une page qui a simplement disparu).
+    atypique (voir `PageNotFound` pour une page qui a simplement disparu).
     """
 
 
@@ -44,13 +44,13 @@ def assemble_page(raw_core: dict, raw_properties: list[dict], lang: str) -> dict
 
     Raises
     ------
-    PageIntrouvable
+    PageNotFound
         Si `raw_core` porte `"missing": true`.
-    StructurePageInattendue
+    UnexpectedPageStructure
         Si un champ attendu d'une page non manquante est absent.
     """
     if raw_core.get("missing"):
-        raise PageIntrouvable(raw_core.get("title", "titre inconnu"))
+        raise PageNotFound(raw_core.get("title", "titre inconnu"))
 
     try:
         revision = raw_core["revisions"][0]
@@ -68,4 +68,4 @@ def assemble_page(raw_core: dict, raw_properties: list[dict], lang: str) -> dict
             "categories": raw_core.get("categories", []),
         }
     except (KeyError, IndexError) as erreur:
-        raise StructurePageInattendue(f"champ manquant : {erreur}") from erreur
+        raise UnexpectedPageStructure(f"champ manquant : {erreur}") from erreur

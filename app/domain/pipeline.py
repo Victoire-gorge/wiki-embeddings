@@ -1,0 +1,106 @@
+"""Orchestration d'un run incrémental complet (étapes 1, 2, et le minimum de
+l'étape 8 — clore la ligne `runs`, sans la détection de pic d'anomalies).
+
+Relie `start_run` → `last_watermark` → `fetch_recent_changes` →
+`modified_page_titles` → `extract_pages` → `upsert_pages` → `record_errors`
+→ `finish_run`. `start_run` est commité tout de suite (pour que la ligne
+`runs` survive même si le reste échoue et doit être annulé) ; le reste du
+travail n'est commité qu'une fois en fin de run si tout réussit, sinon
+annulé entièrement (CLAUDE.md, « le curseur n'avance qu'en cas de run
+complet réussi »).
+
+Pas encore relié à un point d'entrée déclenchable de l'extérieur (HTTP) :
+appelé directement pour l'instant — le choix d'un framework web est une
+décision à part (voir docs/todo.md).
+"""
+
+import logging
+from datetime import datetime, timezone
+
+import psycopg
+
+from app.domain.extraction import extract_pages
+from app.domain.pages_upsert import upsert_pages
+from app.domain.recent_changes import modified_page_titles
+from app.domain.run_errors import record_errors
+from app.domain.runs import finish_run, last_watermark, start_run
+from app.domain.wiki_api import fetch_recent_changes
+
+logger = logging.getLogger(__name__)
+
+# Premier run (aucun watermark en base) : traite tout le wiki comme modifié,
+# depuis cette date très ancienne. Sans risque tant que ce run est déclenché
+# à la main — voir docs/todo.md, à revisiter avant tout déclenchement
+# automatique (n8n/HTTP).
+_EPOCH = datetime(2000, 1, 1, tzinfo=timezone.utc)
+
+
+def run_incremental(
+    conn: psycopg.Connection,
+    api_url: str,
+    lang: str,
+    fetch_recent_changes_fn=fetch_recent_changes,
+    extract_pages_fn=extract_pages,
+) -> dict:
+    """Exécute un run incrémental complet.
+
+    Parameters
+    ----------
+    conn : psycopg.Connection
+        Connexion ouverte vers PostgreSQL.
+    api_url : str
+        URL de `api.php` du wiki interrogé.
+    lang : str
+        Langue du wiki interrogé.
+    fetch_recent_changes_fn, extract_pages_fn : callable, optional
+        Injectés pour les tests (simuler le wiki sans réseau réel) ; par
+        défaut les vraies fonctions.
+
+    Returns
+    -------
+    dict
+        `run_id`, `pages_scanned`, `pages_assembled`, `errors`.
+    """
+    run_id = start_run(conn)
+    conn.commit()
+
+    since = last_watermark(conn)
+    if since is None:
+        since = _EPOCH
+        logger.warning(
+            "run %d : aucun watermark trouvé, import complet du wiki depuis "
+            "%s (premier run, pas un incrément)",
+            run_id,
+            since,
+        )
+
+    new_watermark = datetime.now(timezone.utc)
+    titles: list[str] = []
+
+    try:
+        raw_recentchanges = fetch_recent_changes_fn(since, api_url)
+        titles = modified_page_titles(raw_recentchanges)
+        pages, errors = extract_pages_fn(titles, lang, api_url)
+        upsert_pages(pages, conn)
+        record_errors(errors, run_id, conn)
+    except Exception:
+        conn.rollback()
+        finish_run(conn, run_id, status="failed", pages_scanned=len(titles))
+        conn.commit()
+        raise
+
+    finish_run(
+        conn,
+        run_id,
+        status="success",
+        watermark=new_watermark,
+        pages_scanned=len(titles),
+    )
+    conn.commit()
+
+    return {
+        "run_id": run_id,
+        "pages_scanned": len(titles),
+        "pages_assembled": len(pages),
+        "errors": len(errors),
+    }

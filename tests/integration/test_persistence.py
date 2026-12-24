@@ -10,8 +10,8 @@ import pytest
 
 from app.config.settings import settings
 from app.domain.pages_upsert import upsert_pages
-from app.domain.run_errors import enregistrer_erreurs
-from app.domain.runs import demarrer_run
+from app.domain.run_errors import record_errors
+from app.domain.runs import start_run
 
 
 @pytest.fixture
@@ -40,8 +40,8 @@ def _page_minimale(page_id, **overrides):
     return page
 
 
-def test_demarrer_run_cree_une_ligne_en_statut_running(conn):
-    run_id = demarrer_run(conn)
+def test_start_run_cree_une_ligne_en_statut_running(conn):
+    run_id = start_run(conn)
 
     with conn.cursor() as cur:
         cur.execute("SELECT status FROM runs WHERE run_id = %s", (run_id,))
@@ -87,11 +87,11 @@ def test_upsert_pages_rafraichit_last_seen_at_sur_un_conflit(conn):
         assert cur.fetchone() == (True,)
 
 
-def test_enregistrer_erreurs_ecrit_chaque_erreur_avec_son_run_id(conn):
+def test_record_errors_ecrit_chaque_erreur_avec_son_run_id(conn):
     # run_errors.page_id référence pages(page_id) : il faut une page réelle
     # pour tester le cas où elle est connue.
     upsert_pages([_page_minimale(900004)], conn)
-    run_id = demarrer_run(conn)
+    run_id = start_run(conn)
     erreurs = [
         {"step": "fetch", "title": "X", "page_id": None, "message": "boom"},
         {
@@ -102,7 +102,7 @@ def test_enregistrer_erreurs_ecrit_chaque_erreur_avec_son_run_id(conn):
         },
     ]
 
-    enregistrer_erreurs(erreurs, run_id, conn)
+    record_errors(erreurs, run_id, conn)
 
     with conn.cursor() as cur:
         cur.execute(
@@ -116,8 +116,8 @@ def test_enregistrer_erreurs_ecrit_chaque_erreur_avec_son_run_id(conn):
         ]
 
 
-def test_enregistrer_erreurs_leve_si_le_run_id_n_existe_pas(conn):
+def test_record_errors_leve_si_le_run_id_n_existe_pas(conn):
     erreurs = [{"step": "fetch", "title": "X", "page_id": None, "message": "boom"}]
 
     with pytest.raises(psycopg.errors.ForeignKeyViolation):
-        enregistrer_erreurs(erreurs, run_id=999999999, conn=conn)
+        record_errors(erreurs, run_id=999999999, conn=conn)

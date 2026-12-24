@@ -12,14 +12,14 @@ from __future__ import annotations
 # Propriétés internes à SMW/MediaWiki (bookkeeping), jamais saisies par un
 # éditeur — mesuré sur un exemple réel (page Vidéo) : ___PAGEID, ___NREV,
 # _MDAT, __wikisearch_*... Aucune valeur métier, jamais stockées.
-def _est_propriete_interne(nom: str) -> bool:
+def _is_internal_property(nom: str) -> bool:
     return nom.startswith("_")
 
 
 # Renommage explicite des seules propriétés utilisées aujourd'hui (filtres
 # Qdrant, colonnes générées) — les autres gardent leur nom SMW brut
 # (CLAUDE.md, « Les propriétés qu'on utilise sont renommées... »).
-_RENOMMAGE = {
+_RENAMES = {
     "A_un_type_de_page": "page_type",
     "A_un_type_de_production": "production",
 }
@@ -30,13 +30,13 @@ _RENOMMAGE = {
 # avec l'une de ces deux étiquettes — jamais deux vrais types entre eux.
 # Retirées avant de vérifier que `page_type` reste mono-valué ; l'info
 # elle-même n'est pas conservée ailleurs (voir CLAUDE.md).
-_MODIFICATEURS_PAGE_TYPE = {
+_PAGE_TYPE_MODIFIERS = {
     "Portail thématique",
     "Page en cours de rédaction",
 }
 
 
-class StructureSmwInattendue(Exception):
+class UnexpectedSmwStructure(Exception):
     """Levée quand la réponse `smwbrowse` ne respecte pas la forme attendue.
 
     Distincte d'une valeur inattendue (qui se journalise et n'interrompt pas
@@ -62,18 +62,18 @@ def flatten_smw_properties(raw_properties: list[dict]) -> dict[str, str | list[s
 
     Raises
     ------
-    StructureSmwInattendue
+    UnexpectedSmwStructure
         Si un élément n'a pas la forme attendue (`property` ou `dataitem`
         absent, `dataitem` sans `item`), ou si `page_type` a plusieurs
         valeurs après avoir retiré les modificateurs connus
-        (`_MODIFICATEURS_PAGE_TYPE`).
+        (`_PAGE_TYPE_MODIFIERS`).
     """
     plat: dict[str, str | list[str]] = {}
     for propriete in raw_properties:
         nom = propriete.get("property")
         if nom is None:
-            raise StructureSmwInattendue("élément sans clé 'property'")
-        if _est_propriete_interne(nom):
+            raise UnexpectedSmwStructure("élément sans clé 'property'")
+        if _is_internal_property(nom):
             continue
 
         # Une même propriété peut apparaître deux fois : une fois où la page
@@ -88,22 +88,22 @@ def flatten_smw_properties(raw_properties: list[dict]) -> dict[str, str | list[s
 
         dataitems = propriete.get("dataitem")
         if dataitems is None:
-            raise StructureSmwInattendue(f"'{nom}' sans clé 'dataitem'")
+            raise UnexpectedSmwStructure(f"'{nom}' sans clé 'dataitem'")
 
         valeurs = []
         for item in dataitems:
             if "item" not in item:
-                raise StructureSmwInattendue(f"'{nom}' : dataitem sans 'item'")
+                raise UnexpectedSmwStructure(f"'{nom}' : dataitem sans 'item'")
             valeurs.append(item["item"])
 
         if not valeurs:
             continue
 
-        nom = _RENOMMAGE.get(nom, nom)
+        nom = _RENAMES.get(nom, nom)
         if nom == "page_type":
-            valeurs = [v for v in valeurs if v not in _MODIFICATEURS_PAGE_TYPE]
+            valeurs = [v for v in valeurs if v not in _PAGE_TYPE_MODIFIERS]
             if len(valeurs) > 1:
-                raise StructureSmwInattendue("'page_type' a plusieurs valeurs")
+                raise UnexpectedSmwStructure("'page_type' a plusieurs valeurs")
             if not valeurs:
                 continue
 

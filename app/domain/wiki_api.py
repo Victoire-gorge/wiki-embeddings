@@ -110,7 +110,7 @@ def fetch_recent_changes(since: datetime, api_url: str) -> list[dict]:
     list[dict]
         Les éléments bruts de `query.recentchanges` de tous les lots
         (forme brute, non interprétée — voir
-        `app.domain.recent_changes.titres_pages_modifiees`).
+        `app.domain.recent_changes.modified_page_titles`).
 
     Raises
     ------
