@@ -8,6 +8,25 @@ on:
 jobs:
   tests:
     runs-on: ubuntu-latest
+    # Les tests d'intégration (tests/integration/) ont besoin d'un vrai
+    # Postgres, pas d'un mock (voir CLAUDE.md sur le découpage pur/impur).
+    # Mêmes identifiants que docker-compose.yml en local.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: triple_performance
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/triple_performance
     steps:
       - uses: actions/checkout@v4
 
@@ -20,6 +39,9 @@ jobs:
 
       - name: Installer les dépendances
         run: poetry install --no-interaction --no-root --without notebook
+
+      - name: Appliquer les migrations
+        run: poetry run python -m alembic upgrade head
 
       - name: Lancer les tests
         run: poetry run pytest -q
