@@ -1,0 +1,99 @@
+"""Persistance des unités (étape 4 du pipeline) : lire les unités d'une
+page déjà en base, et écrire le résultat d'un `DiffResult`
+(`app.domain.diff`).
+
+`modified` n'est jamais traité à part à l'écriture : une unité modifiée
+est une suppression plus une création (voir la docstring de
+`DiffResult`), exactement comme un couple non rapproché de `deleted` et
+`new`.
+"""
+
+import uuid
+
+import psycopg
+
+from app.domain.diff import DiffResult
+from app.domain.units import Unit
+
+
+def units_for_page(page_id: int, conn: psycopg.Connection) -> list[Unit]:
+    """Lit les unités déjà en base pour une page — le côté « mémoire » que
+    `diff_units` compare au nouveau découpage.
+
+    Parameters
+    ----------
+    page_id : int
+    conn : psycopg.Connection
+
+    Returns
+    -------
+    list[Unit]
+    """
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT unit_id, page_id, unit_index, heading, text, "
+            "content_hash, token_count FROM units WHERE page_id = %s",
+            (page_id,),
+        )
+        return [
+            Unit(
+                unit_id=row[0],
+                page_id=row[1],
+                unit_index=row[2],
+                heading=row[3],
+                text=row[4],
+                content_hash=row[5],
+                token_count=row[6],
+            )
+            for row in cur.fetchall()
+        ]
+
+
+def apply_diff(page_id: int, diff: DiffResult, conn: psycopg.Connection) -> None:
+    """Écrit en base le résultat d'un diff pour une page : insère les
+    nouvelles unités, supprime les disparues, met à jour l'index des
+    déplacées.
+
+    Parameters
+    ----------
+    page_id : int
+    diff : DiffResult
+    conn : psycopg.Connection
+        Connexion ouverte vers PostgreSQL. Ne commit pas : à la charge de
+        l'appelant.
+    """
+    a_supprimer: list[uuid.UUID] = [unit.unit_id for unit in diff.deleted]
+    a_supprimer.extend(ancienne.unit_id for ancienne, _ in diff.modified)
+
+    a_inserer: list[Unit] = list(diff.new)
+    a_inserer.extend(nouvelle for _, nouvelle in diff.modified)
+
+    with conn.cursor() as cur:
+        if a_supprimer:
+            cur.execute("DELETE FROM units WHERE unit_id = ANY(%s)", (a_supprimer,))
+
+        for unite in a_inserer:
+            cur.execute(
+                """
+                INSERT INTO units (
+                    unit_id, page_id, unit_type, unit_index, heading,
+                    text, content_hash, token_count
+                )
+                VALUES (%s, %s, 'section', %s, %s, %s, %s, %s)
+                """,
+                (
+                    unite.unit_id,
+                    page_id,
+                    unite.unit_index,
+                    unite.heading,
+                    unite.text,
+                    unite.content_hash,
+                    unite.token_count,
+                ),
+            )
+
+        for unite in diff.moved:
+            cur.execute(
+                "UPDATE units SET unit_index = %s WHERE unit_id = %s",
+                (unite.unit_index, unite.unit_id),
+            )
