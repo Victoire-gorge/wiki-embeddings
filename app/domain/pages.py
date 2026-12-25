@@ -4,7 +4,7 @@ MediaWiki (étape 2 du pipeline) — transformation pure.
 
 from __future__ import annotations
 
-from app.domain.smw_properties import flatten_smw_properties
+from app.domain.smw_properties import UnexpectedSmwStructure, flatten_smw_properties
 
 
 class PageNotFound(Exception):
@@ -47,7 +47,10 @@ def assemble_page(raw_core: dict, raw_properties: list[dict], lang: str) -> dict
     PageNotFound
         Si `raw_core` porte `"missing": true`.
     UnexpectedPageStructure
-        Si un champ attendu d'une page non manquante est absent.
+        Si un champ attendu d'une page non manquante est absent, ou si
+        `flatten_smw_properties` lève `UnexpectedSmwStructure` — les deux
+        sont des structures inattendues au sens de CLAUDE.md, elles
+        n'interrompent que cette page, pas le run entier.
     """
     if raw_core.get("missing"):
         raise PageNotFound(raw_core.get("title", "titre inconnu"))
@@ -67,5 +70,5 @@ def assemble_page(raw_core: dict, raw_properties: list[dict], lang: str) -> dict
             "langlinks": raw_core.get("langlinks", []),
             "categories": raw_core.get("categories", []),
         }
-    except (KeyError, IndexError) as erreur:
-        raise UnexpectedPageStructure(f"champ manquant : {erreur}") from erreur
+    except (KeyError, IndexError, UnexpectedSmwStructure) as erreur:
+        raise UnexpectedPageStructure(f"structure inattendue : {erreur}") from erreur

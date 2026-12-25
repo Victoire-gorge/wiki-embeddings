@@ -58,3 +58,21 @@ def test_assemble_page_leve_structure_inattendue_si_un_champ_essentiel_manque():
 
     with pytest.raises(UnexpectedPageStructure):
         assemble_page(raw_core, raw_properties=[], lang="fr")
+
+
+def test_assemble_page_convertit_une_structure_smw_inattendue_en_structure_de_page():
+    # Observé en vrai sur le wiki (2026-12-25) : une page dont les
+    # propriétés SMW ont un page_type à plusieurs valeurs. flatten_smw_
+    # properties lève UnexpectedSmwStructure, assemble_page doit la
+    # convertir pour que extraction.py n'ait qu'une seule exception à
+    # attraper pour « cette page a une structure inattendue ».
+    raw_core = _page_brute("query_page_agroforesterie.json")
+    raw_properties = [
+        {
+            "property": "A_un_type_de_page",
+            "dataitem": [{"item": "Fiche technique"}, {"item": "Portail"}],
+        }
+    ]
+
+    with pytest.raises(UnexpectedPageStructure):
+        assemble_page(raw_core, raw_properties, lang="fr")
