@@ -16,21 +16,30 @@ import requests
 _TIMEOUT_SECONDS = 10
 
 
-def fetch_page_core(title: str, api_url: str) -> dict:
-    """Appelle `action=query` pour une page et renvoie son objet brut.
+def fetch_pages_core(titles: list[str], api_url: str) -> list[dict]:
+    """Appelle `action=query` pour un lot de titres et renvoie leurs objets
+    bruts.
+
+    Un seul appel HTTP pour tout le lot — `titles` ne doit jamais dépasser
+    50 éléments, la limite anonyme mesurée sur le wiki réel (au-delà,
+    l'API renvoie une erreur `toomanyvalues` plutôt que de tronquer
+    silencieusement ; voir `app.domain.extraction.CORE_BATCH_SIZE`, qui
+    garantit cette limite par construction avant l'appel).
 
     Parameters
     ----------
-    title : str
-        Titre exact de la page.
+    titles : list[str]
+        Titres exacts des pages, au plus 50.
     api_url : str
         URL de `api.php` du wiki interrogé.
 
     Returns
     -------
-    dict
-        L'élément correspondant de `query.pages` (forme brute, non
-        interprétée — voir `app.domain.pages.assemble_page`).
+    list[dict]
+        Les éléments de `query.pages` (forme brute, non interprétée — voir
+        `app.domain.pages.assemble_page`), un par titre, chacun portant son
+        propre champ `title` pour l'association. Une page manquante a
+        `missing: true`, elle n'est pas absente de la liste.
 
     Raises
     ------
@@ -41,7 +50,7 @@ def fetch_page_core(title: str, api_url: str) -> dict:
         api_url,
         params={
             "action": "query",
-            "titles": title,
+            "titles": "|".join(titles),
             "prop": "revisions|info|langlinks|categories",
             "rvprop": "ids|content",
             "rvslots": "main",
@@ -52,7 +61,7 @@ def fetch_page_core(title: str, api_url: str) -> dict:
         timeout=_TIMEOUT_SECONDS,
     )
     response.raise_for_status()
-    return response.json()["query"]["pages"][0]
+    return response.json()["query"]["pages"]
 
 
 def fetch_page_properties(title: str, namespace: int, api_url: str) -> list[dict]:
@@ -63,7 +72,7 @@ def fetch_page_properties(title: str, namespace: int, api_url: str) -> list[dict
     title : str
         Titre exact de la page.
     namespace : int
-        Espace de noms de la page (`ns` renvoyé par `fetch_page_core`).
+        Espace de noms de la page (`ns` renvoyé par `fetch_pages_core`).
     api_url : str
         URL de `api.php` du wiki interrogé.
 
