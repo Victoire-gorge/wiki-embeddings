@@ -1,13 +1,24 @@
 """Orchestration d'un run incrémental complet (étapes 1, 2, et le minimum de
 l'étape 8 — clore la ligne `runs`, sans la détection de pic d'anomalies).
 
-Relie `start_run` → `last_watermark` → `fetch_recent_changes` →
-`modified_page_titles` → `extract_pages` → `upsert_pages` → `record_errors`
+Relie `start_run` → `last_watermark` → `fetch_recent_changes` +
+`fetch_delete_events` → `modified_page_titles` + `deleted_page_titles` →
+`extract_pages` → `upsert_pages` + `record_errors` → `delete_pages_by_title`
 → `finish_run`. `start_run` est commité tout de suite (pour que la ligne
 `runs` survive même si le reste échoue et doit être annulé) ; le reste du
 travail n'est commité qu'une fois en fin de run si tout réussit, sinon
 annulé entièrement (CLAUDE.md, « le curseur n'avance qu'en cas de run
 complet réussi »).
+
+Les titres candidats à suppression (`deleted_page_titles`, d'après le
+journal de suppression) sont fusionnés avec les titres modifiés avant
+l'appel à `extract_pages`, pas traités à part : seul cet appel vérifie en
+direct si le titre est encore manquant au moment du run (une page
+supprimée puis restaurée dans la même fenêtre ne doit pas être effacée à
+tort — mesuré sur le vrai wiki, voir docs/todo.md). Une page confirmée
+absente (`step == "missing"` dans les erreurs d'`extract_pages`) est
+supprimée de `pages` ; `delete_pages_by_title` ne purge pas les points
+Qdrant correspondants (voir sa docstring).
 
 Pas encore relié à un point d'entrée déclenchable de l'extérieur (HTTP) :
 appelé directement pour l'instant — le choix d'un framework web est une
@@ -20,11 +31,11 @@ from datetime import datetime, timezone
 import psycopg
 
 from app.domain.extraction import extract_pages
-from app.domain.pages_upsert import upsert_pages
-from app.domain.recent_changes import modified_page_titles
+from app.domain.pages_upsert import delete_pages_by_title, upsert_pages
+from app.domain.recent_changes import deleted_page_titles, modified_page_titles
 from app.domain.run_errors import record_errors
 from app.domain.runs import finish_run, last_watermark, start_run
-from app.domain.wiki_api import fetch_recent_changes
+from app.domain.wiki_api import fetch_delete_events, fetch_recent_changes
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +51,7 @@ def run_incremental(
     api_url: str,
     lang: str,
     fetch_recent_changes_fn=fetch_recent_changes,
+    fetch_delete_events_fn=fetch_delete_events,
     extract_pages_fn=extract_pages,
 ) -> dict:
     """Exécute un run incrémental complet.
@@ -52,14 +64,15 @@ def run_incremental(
         URL de `api.php` du wiki interrogé.
     lang : str
         Langue du wiki interrogé.
-    fetch_recent_changes_fn, extract_pages_fn : callable, optional
-        Injectés pour les tests (simuler le wiki sans réseau réel) ; par
-        défaut les vraies fonctions.
+    fetch_recent_changes_fn, fetch_delete_events_fn, extract_pages_fn : callable
+        Optionnels, injectés pour les tests (simuler le wiki sans réseau
+        réel) ; par défaut les vraies fonctions.
 
     Returns
     -------
     dict
-        `run_id`, `pages_scanned`, `pages_assembled`, `errors`.
+        `run_id`, `pages_scanned`, `pages_assembled`, `pages_deleted`,
+        `errors`.
     """
     run_id = start_run(conn)
     conn.commit()
@@ -79,10 +92,17 @@ def run_incremental(
 
     try:
         raw_recentchanges = fetch_recent_changes_fn(since, api_url)
-        titles = modified_page_titles(raw_recentchanges)
+        raw_delete_events = fetch_delete_events_fn(since, api_url)
+        modified = modified_page_titles(raw_recentchanges)
+        candidats_supprimes = deleted_page_titles(raw_delete_events)
+        titles = list(dict.fromkeys(modified + candidats_supprimes))
+
         pages, errors = extract_pages_fn(titles, lang, api_url)
         upsert_pages(pages, conn)
         record_errors(errors, run_id, conn)
+
+        titres_absents = [e["title"] for e in errors if e["step"] == "missing"]
+        delete_pages_by_title(titres_absents, conn)
     except Exception:
         conn.rollback()
         finish_run(conn, run_id, status="failed", pages_scanned=len(titles))
@@ -102,5 +122,6 @@ def run_incremental(
         "run_id": run_id,
         "pages_scanned": len(titles),
         "pages_assembled": len(pages),
+        "pages_deleted": len(titres_absents),
         "errors": len(errors),
     }

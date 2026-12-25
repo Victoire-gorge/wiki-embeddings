@@ -79,6 +79,10 @@ def extract_pages(
         écrit ici). `page_id` vaut toujours `None` ici : une page qui
         échoue à l'assemblage n'a pas été upsertée dans `pages` ce run, un
         `page_id` non vérifié violerait la clé étrangère de `run_errors`.
+        `step` vaut `"missing"` pour une page confirmée absente
+        (`PageNotFound` — l'orchestrateur peut la supprimer de `pages`) ou
+        `"assemble_page"` pour une page présente mais mal formée
+        (`UnexpectedPageStructure` — ne jamais la supprimer).
 
     Raises
     ------
@@ -134,9 +138,18 @@ def extract_pages(
                 # upsertée dans ce run, donc ce page_id violerait la clé
                 # étrangère de run_errors s'il ne correspond à aucune ligne
                 # pages existante.
+                #
+                # step distingue les deux cas : PageNotFound ("missing")
+                # signale une page réellement absente, que l'orchestrateur
+                # peut supprimer de `pages` ; UnexpectedPageStructure
+                # ("assemble_page") signale une page qui existe toujours
+                # mais dont on a raté l'analyse — ne jamais la supprimer.
+                step = (
+                    "missing" if isinstance(erreur, PageNotFound) else "assemble_page"
+                )
                 erreurs.append(
                     {
-                        "step": "assemble_page",
+                        "step": step,
                         "title": title,
                         "page_id": None,
                         "message": str(erreur),

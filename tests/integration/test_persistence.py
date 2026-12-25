@@ -9,7 +9,7 @@ import psycopg
 import pytest
 
 from app.config.settings import settings
-from app.domain.pages_upsert import upsert_pages
+from app.domain.pages_upsert import delete_pages_by_title, upsert_pages
 from app.domain.run_errors import record_errors
 from app.domain.runs import start_run
 
@@ -121,3 +121,32 @@ def test_record_errors_leve_si_le_run_id_n_existe_pas(conn):
 
     with pytest.raises(psycopg.errors.ForeignKeyViolation):
         record_errors(erreurs, run_id=999999999, conn=conn)
+
+
+def test_delete_pages_by_title_supprime_la_page_et_ses_unites(conn):
+    # units.page_id référence pages sans ON DELETE CASCADE : sans la
+    # suppression des unités d'abord, celle de la page échouerait.
+    upsert_pages([_page_minimale(900005, title="À supprimer")], conn)
+    with conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO units (unit_id, page_id, unit_type, unit_index, "
+            "text, content_hash, token_count) "
+            "VALUES (gen_random_uuid(), %s, 'section', 0, 'texte', 'h', 1)",
+            (900005,),
+        )
+
+    delete_pages_by_title(["À supprimer"], conn)
+
+    with conn.cursor() as cur:
+        cur.execute("SELECT count(*) FROM pages WHERE page_id = %s", (900005,))
+        assert cur.fetchone() == (0,)
+        cur.execute("SELECT count(*) FROM units WHERE page_id = %s", (900005,))
+        assert cur.fetchone() == (0,)
+
+
+def test_delete_pages_by_title_ne_fait_rien_si_le_titre_est_inconnu(conn):
+    delete_pages_by_title(["Titre jamais vu"], conn)  # ne doit pas lever
+
+
+def test_delete_pages_by_title_ignore_une_liste_vide(conn):
+    delete_pages_by_title([], conn)  # ne doit pas lever

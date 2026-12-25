@@ -146,3 +146,54 @@ def fetch_recent_changes(since: datetime, api_url: str) -> list[dict]:
         if "continue" not in data:
             return changements
         params.update(data["continue"])
+
+
+def fetch_delete_events(since: datetime, api_url: str) -> list[dict]:
+    """Appelle `list=logevents&letype=delete` et renvoie tous les
+    événements depuis `since`, en suivant la pagination (`lecontinue`)
+    jusqu'à épuisement.
+
+    Les suppressions sont des événements de journal, elles n'apparaissent
+    pas dans `list=recentchanges` (CLAUDE.md : « L'étape 1 doit aussi
+    récupérer les suppressions »).
+
+    Parameters
+    ----------
+    since : datetime
+        Le watermark : point dans le temps depuis lequel chercher les
+        événements.
+    api_url : str
+        URL de `api.php` du wiki interrogé.
+
+    Returns
+    -------
+    list[dict]
+        Les éléments bruts de `query.logevents` de tous les lots (forme
+        brute, non interprétée — voir
+        `app.domain.recent_changes.deleted_page_titles`).
+
+    Raises
+    ------
+    requests.exceptions.RequestException
+        En cas d'échec réseau ou HTTP (timeout, 5xx...).
+    """
+    params = {
+        "action": "query",
+        "list": "logevents",
+        "letype": "delete",
+        "lenamespace": "0",
+        "lestart": since.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "ledir": "newer",
+        "lelimit": "500",
+        "format": "json",
+        "formatversion": "2",
+    }
+    evenements: list[dict] = []
+    while True:
+        response = requests.get(api_url, params=params, timeout=_TIMEOUT_SECONDS)
+        response.raise_for_status()
+        data = response.json()
+        evenements.extend(data["query"]["logevents"])
+        if "continue" not in data:
+            return evenements
+        params.update(data["continue"])

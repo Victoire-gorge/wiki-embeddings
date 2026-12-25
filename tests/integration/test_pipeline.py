@@ -13,6 +13,7 @@ import psycopg
 import pytest
 
 from app.config.settings import settings
+from app.domain.pages_upsert import upsert_pages
 from app.domain.pipeline import run_incremental
 
 
@@ -35,8 +36,8 @@ def _cleanup(conn, run_ids=(), page_ids=()):
     conn.commit()
 
 
-def _page(page_id):
-    return {
+def _page(page_id, **overrides):
+    page = {
         "page_id": page_id,
         "title": "Page de test",
         "url": "https://x",
@@ -49,6 +50,12 @@ def _page(page_id):
         "langlinks": [],
         "categories": [],
     }
+    page.update(overrides)
+    return page
+
+
+def _aucun_evenement_de_suppression(since, api_url):
+    return []
 
 
 def test_run_incremental_premier_run_part_de_l_epoque(conn):
@@ -66,6 +73,7 @@ def test_run_incremental_premier_run_part_de_l_epoque(conn):
         api_url="x",
         lang="fr",
         fetch_recent_changes_fn=fake_fetch_recent_changes,
+        fetch_delete_events_fn=_aucun_evenement_de_suppression,
         extract_pages_fn=fake_extract_pages,
     )
     try:
@@ -107,6 +115,7 @@ def test_run_incremental_utilise_le_watermark_du_dernier_succes(conn):
         api_url="x",
         lang="fr",
         fetch_recent_changes_fn=fake_fetch_recent_changes,
+        fetch_delete_events_fn=_aucun_evenement_de_suppression,
         extract_pages_fn=fake_extract_pages,
     )
     try:
@@ -131,6 +140,7 @@ def test_run_incremental_persiste_les_pages_et_les_erreurs_en_cas_de_succes(conn
         api_url="x",
         lang="fr",
         fetch_recent_changes_fn=fake_fetch_recent_changes,
+        fetch_delete_events_fn=_aucun_evenement_de_suppression,
         extract_pages_fn=fake_extract_pages,
     )
     try:
@@ -163,6 +173,7 @@ def test_run_incremental_echec_ne_fait_pas_avancer_le_watermark(conn):
                 api_url="x",
                 lang="fr",
                 fetch_recent_changes_fn=fake_fetch_recent_changes,
+                fetch_delete_events_fn=_aucun_evenement_de_suppression,
                 extract_pages_fn=fake_extract_pages,
             )
         with conn.cursor() as cur:
@@ -176,3 +187,49 @@ def test_run_incremental_echec_ne_fait_pas_avancer_le_watermark(conn):
     finally:
         if captured_run_id is not None:
             _cleanup(conn, run_ids=[captured_run_id])
+
+
+def test_run_incremental_supprime_une_page_confirmee_absente(conn):
+    # La page existe déjà en base (upsertée par un run précédent). Un
+    # événement de suppression (logevents, pageid 0) en fait un candidat ;
+    # extract_pages confirme qu'elle est toujours manquante (PageNotFound,
+    # step "missing") ; run_incremental la supprime de `pages`.
+    upsert_pages([_page(910002, title="Page à supprimer")], conn)
+    conn.commit()
+
+    def fake_fetch_recent_changes(since, api_url):
+        return []
+
+    def fake_fetch_delete_events(since, api_url):
+        return [{"title": "Page à supprimer", "pageid": 0}]
+
+    titres_vus = []
+
+    def fake_extract_pages(titles, lang, api_url):
+        titres_vus.extend(titles)
+        erreurs = [
+            {
+                "step": "missing",
+                "title": "Page à supprimer",
+                "page_id": None,
+                "message": "Page à supprimer",
+            }
+        ]
+        return [], erreurs
+
+    resultat = run_incremental(
+        conn,
+        api_url="x",
+        lang="fr",
+        fetch_recent_changes_fn=fake_fetch_recent_changes,
+        fetch_delete_events_fn=fake_fetch_delete_events,
+        extract_pages_fn=fake_extract_pages,
+    )
+    try:
+        assert "Page à supprimer" in titres_vus
+        assert resultat["pages_deleted"] == 1
+        with conn.cursor() as cur:
+            cur.execute("SELECT count(*) FROM pages WHERE page_id = %s", (910002,))
+            assert cur.fetchone() == (0,)
+    finally:
+        _cleanup(conn, run_ids=[resultat["run_id"]], page_ids=[910002])
