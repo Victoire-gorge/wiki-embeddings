@@ -87,3 +87,28 @@ def upsert_units(
     points : list[PointStruct]
     """
     client.upsert(collection_name=collection_name, points=points)
+
+
+def delete_points(
+    client: QdrantClient, collection_name: str, unit_ids: list[uuid.UUID]
+) -> None:
+    """Supprime des points d'une collection Qdrant, par `unit_id`.
+
+    Purge les unités disparues (CLAUDE.md : « les unités disparues
+    doivent voir leurs points supprimés dans Qdrant, sinon des vecteurs
+    orphelins remontent indéfiniment »). Ne fait rien si `unit_ids` est
+    vide : `client.delete` avec une liste vide est un no-op côté Qdrant,
+    mais autant l'éviter plutôt que de dépendre de ce détail.
+
+    Non testé unitairement (même raison que `upsert_units`) ; vérifié
+    manuellement contre le Qdrant local.
+
+    Parameters
+    ----------
+    client : QdrantClient
+    collection_name : str
+    unit_ids : list[uuid.UUID]
+    """
+    if not unit_ids:
+        return
+    client.delete(collection_name=collection_name, points_selector=unit_ids)
