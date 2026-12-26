@@ -11,7 +11,7 @@ import pytest
 from app.config.settings import settings
 from app.domain.pages_upsert import delete_pages_by_title, upsert_pages
 from app.domain.run_errors import record_errors
-from app.domain.runs import start_run
+from app.domain.runs import finish_run, start_run
 
 
 @pytest.fixture
@@ -46,6 +46,21 @@ def test_start_run_cree_une_ligne_en_statut_running(conn):
     with conn.cursor() as cur:
         cur.execute("SELECT status FROM runs WHERE run_id = %s", (run_id,))
         assert cur.fetchone() == ("running",)
+
+
+def test_finish_run_enregistre_les_agregats_unites(conn):
+    run_id = start_run(conn)
+
+    finish_run(
+        conn, run_id, status="success", units_created=3, units_embedded=5
+    )
+
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT units_created, units_embedded FROM runs WHERE run_id = %s",
+            (run_id,),
+        )
+        assert cur.fetchone() == (3, 5)
 
 
 def test_upsert_pages_insere_une_nouvelle_page(conn):

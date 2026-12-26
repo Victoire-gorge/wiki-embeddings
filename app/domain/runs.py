@@ -57,6 +57,8 @@ def finish_run(
     *,
     watermark: datetime | None = None,
     pages_scanned: int = 0,
+    units_created: int = 0,
+    units_embedded: int = 0,
 ) -> None:
     """Clôt une ligne `runs`.
 
@@ -75,14 +77,18 @@ def finish_run(
         « le curseur n'avance qu'en cas de run complet réussi »).
     pages_scanned : int, optional
         Nombre de titres identifiés par l'étape 1 pour ce run.
+    units_created, units_embedded : int, optional
+        Agrégats des étapes 4 et 5 pour ce run (`units_embedded` compte
+        aussi les unités en attente d'un run précédent, traitées ici par
+        le mécanisme de reprise — pas seulement celles créées par ce run).
     """
     with conn.cursor() as cur:
         cur.execute(
             """
             UPDATE runs
             SET status = %s, finished_at = now(), watermark = %s,
-                pages_scanned = %s
+                pages_scanned = %s, units_created = %s, units_embedded = %s
             WHERE run_id = %s
             """,
-            (status, watermark, pages_scanned, run_id),
+            (status, watermark, pages_scanned, units_created, units_embedded, run_id),
         )

@@ -8,8 +8,10 @@ import logging
 import psycopg
 import uvicorn
 from fastapi import BackgroundTasks, FastAPI, HTTPException
+from qdrant_client import QdrantClient
 
 from app.config.settings import settings
+from app.domain.openai_embedding import OpenAIEmbeddingBackend
 from app.domain.pipeline import run_incremental
 
 logging.basicConfig(level=settings.log_level)
@@ -27,7 +29,13 @@ def _run_incremental_background() -> None:
     """
     conn = psycopg.connect(settings.database_url)
     try:
-        resultat = run_incremental(conn, settings.wiki_api_url, settings.wiki_lang)
+        resultat = run_incremental(
+            conn,
+            settings.wiki_api_url,
+            settings.wiki_lang,
+            OpenAIEmbeddingBackend(),
+            QdrantClient(url=settings.qdrant_url),
+        )
         logger.info("run %s terminé avec succès : %s", resultat["run_id"], resultat)
     except Exception:
         logger.exception("run_incremental a échoué")
