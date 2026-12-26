@@ -1316,7 +1316,7 @@ version = "3.1.6"
 description = "A very fast and expressive template engine."
 optional = false
 python-versions = ">=3.7"
-groups = ["notebook"]
+groups = ["main", "notebook"]
 files = [
     {file = "jinja2-3.1.6-py3-none-any.whl", hash = "sha256:85ece4451f492d0c13c5dd7c13a64681a86afae63a5f347908daf103ce6d2f67"},
     {file = "jinja2-3.1.6.tar.gz", hash = "sha256:0137fb05990d35f1275a587e9aee6d56da821fc83491a0fb838183be43f66d6d"},
@@ -4591,4 +4591,4 @@ files = [
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12,<3.13"
-content-hash = "454eb5d2e29993fb6718ff5196babb163bb41556664a78da32f1302477087cbb"
+content-hash = "8e4855edcaf98f567e4ba40fdffad7dcd4b9c34dc00f0ea211e2e999429b93a6"
