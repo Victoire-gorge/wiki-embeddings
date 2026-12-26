@@ -14,6 +14,7 @@ from app.domain.pages_upsert import upsert_pages
 from app.domain.units import Unit
 from app.domain.units_upsert import (
     apply_diff,
+    embedded_units_for_page,
     mark_embedded,
     units_for_page,
     units_pending_embedding,
@@ -191,3 +192,26 @@ def test_units_pending_embedding_exclut_les_unites_deja_vectorisees(conn, page_i
 
     assert pas_encore_vectorisee.unit_id in ids_en_attente
     assert deja_vectorisee.unit_id not in ids_en_attente
+
+
+def test_embedded_units_for_page_ne_rend_que_les_unites_vectorisees(conn, page_id):
+    pas_encore_vectorisee = _inserer(page_id, conn)
+    deja_vectorisee = Unit(
+        unit_index=1,
+        heading=None,
+        text="autre texte",
+        content_hash="h2",
+        token_count=3,
+        page_id=page_id,
+        unit_id=uuid.uuid4(),
+    )
+    diff = DiffResult(
+        unchanged=[], new=[deja_vectorisee], deleted=[], moved=[], modified=[]
+    )
+    apply_diff(page_id, diff, conn)
+    mark_embedded([deja_vectorisee.unit_id], "text-embedding-3-small", conn)
+
+    lues = embedded_units_for_page(page_id, conn)
+
+    assert [unite.unit_id for unite in lues] == [deja_vectorisee.unit_id]
+    assert pas_encore_vectorisee.unit_id not in [unite.unit_id for unite in lues]

@@ -49,6 +49,46 @@ def units_for_page(page_id: int, conn: psycopg.Connection) -> list[Unit]:
         ]
 
 
+def embedded_units_for_page(page_id: int, conn: psycopg.Connection) -> list[Unit]:
+    """Lit les unités déjà vectorisées (`embedded_at IS NOT NULL`) d'une
+    page — celles qu'on peut chercher dans Qdrant à l'étape 6.
+
+    Contrairement à `units_pending_embedding`, scopée à une page : l'étape
+    6/7 ne revérifie que les pages traitées par le run, pas tout le
+    corpus (une page statique et inchangée n'a pas besoin d'être
+    rerecherchée — une nouvelle page retrouve quand même les doublons
+    statiques existants, puisqu'elle interroge tout l'index).
+
+    Parameters
+    ----------
+    page_id : int
+    conn : psycopg.Connection
+
+    Returns
+    -------
+    list[Unit]
+    """
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT unit_id, page_id, unit_index, heading, text, "
+            "content_hash, token_count FROM units "
+            "WHERE page_id = %s AND embedded_at IS NOT NULL",
+            (page_id,),
+        )
+        return [
+            Unit(
+                unit_id=row[0],
+                page_id=row[1],
+                unit_index=row[2],
+                heading=row[3],
+                text=row[4],
+                content_hash=row[5],
+                token_count=row[6],
+            )
+            for row in cur.fetchall()
+        ]
+
+
 def units_pending_embedding(conn: psycopg.Connection) -> list[Unit]:
     """Lit les unités sans vecteur (`embedded_at IS NULL`), toutes pages
     confondues — pas seulement celles d'un run donné.
