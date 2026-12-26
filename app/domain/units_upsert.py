@@ -49,6 +49,43 @@ def units_for_page(page_id: int, conn: psycopg.Connection) -> list[Unit]:
         ]
 
 
+def units_pending_embedding(conn: psycopg.Connection) -> list[Unit]:
+    """Lit les unités sans vecteur (`embedded_at IS NULL`), toutes pages
+    confondues — pas seulement celles d'un run donné.
+
+    C'est le mécanisme de reprise de l'étape 5 (CLAUDE.md : « le NULL sert
+    de mécanisme de reprise : après incident, retraiter tout ce qui a
+    embedded_at IS NULL ») : une interruption pendant la vectorisation
+    laisse des lignes `NULL` qu'un run suivant retraite automatiquement,
+    même si les pages concernées ne sont plus dans son lot du jour.
+
+    Parameters
+    ----------
+    conn : psycopg.Connection
+
+    Returns
+    -------
+    list[Unit]
+    """
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT unit_id, page_id, unit_index, heading, text, "
+            "content_hash, token_count FROM units WHERE embedded_at IS NULL"
+        )
+        return [
+            Unit(
+                unit_id=row[0],
+                page_id=row[1],
+                unit_index=row[2],
+                heading=row[3],
+                text=row[4],
+                content_hash=row[5],
+                token_count=row[6],
+            )
+            for row in cur.fetchall()
+        ]
+
+
 def apply_diff(page_id: int, diff: DiffResult, conn: psycopg.Connection) -> None:
     """Écrit en base le résultat d'un diff pour une page : insère les
     nouvelles unités, supprime les disparues, met à jour l'index des
@@ -97,3 +134,32 @@ def apply_diff(page_id: int, diff: DiffResult, conn: psycopg.Connection) -> None
                 "UPDATE units SET unit_index = %s WHERE unit_id = %s",
                 (unite.unit_index, unite.unit_id),
             )
+
+
+def mark_embedded(
+    unit_ids: list[uuid.UUID], model_name: str, conn: psycopg.Connection
+) -> None:
+    """Marque des unités comme vectorisées, une fois leurs points écrits
+    dans Qdrant.
+
+    Appelée après l'écriture Qdrant, jamais avant (CLAUDE.md, « ordre
+    d'écriture à l'étape 5 ») : `embedded_at IS NULL` sert de mécanisme de
+    reprise, un `NULL` doit toujours signifier qu'aucun vecteur n'existe
+    encore, même après une interruption.
+
+    Parameters
+    ----------
+    unit_ids : list[uuid.UUID]
+    model_name : str
+    conn : psycopg.Connection
+        Connexion ouverte vers PostgreSQL. Ne commit pas : à la charge de
+        l'appelant.
+    """
+    if not unit_ids:
+        return
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE units SET embedded_at = now(), model_name = %s "
+            "WHERE unit_id = ANY(%s)",
+            (model_name, unit_ids),
+        )

@@ -12,7 +12,12 @@ from app.config.settings import settings
 from app.domain.diff import DiffResult
 from app.domain.pages_upsert import upsert_pages
 from app.domain.units import Unit
-from app.domain.units_upsert import apply_diff, units_for_page
+from app.domain.units_upsert import (
+    apply_diff,
+    mark_embedded,
+    units_for_page,
+    units_pending_embedding,
+)
 
 
 @pytest.fixture
@@ -139,3 +144,50 @@ def test_apply_diff_traite_modified_comme_suppression_plus_creation(conn, page_i
     apply_diff(page_id, diff, conn)
 
     assert units_for_page(page_id, conn) == [nouvelle]
+
+
+def test_mark_embedded_renseigne_embedded_at_et_model_name(conn, page_id):
+    unite = _inserer(page_id, conn)
+
+    mark_embedded([unite.unit_id], "text-embedding-3-small", conn)
+
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT embedded_at, model_name FROM units WHERE unit_id = %s",
+            (unite.unit_id,),
+        )
+        embedded_at, model_name = cur.fetchone()
+    assert embedded_at is not None
+    assert model_name == "text-embedding-3-small"
+
+
+def test_mark_embedded_ignore_une_liste_vide(conn, page_id):
+    _inserer(page_id, conn)
+
+    mark_embedded([], "text-embedding-3-small", conn)  # ne doit pas lever
+
+
+def test_units_pending_embedding_exclut_les_unites_deja_vectorisees(conn, page_id):
+    # Pas de filtre par page_id dans units_pending_embedding (global, par
+    # construction) : on vérifie par appartenance, pas par égalité de
+    # liste, pour ne pas dépendre du reste de la base.
+    pas_encore_vectorisee = _inserer(page_id, conn)
+    deja_vectorisee = Unit(
+        unit_index=1,
+        heading=None,
+        text="autre texte",
+        content_hash="h2",
+        token_count=3,
+        page_id=page_id,
+        unit_id=uuid.uuid4(),
+    )
+    diff = DiffResult(
+        unchanged=[], new=[deja_vectorisee], deleted=[], moved=[], modified=[]
+    )
+    apply_diff(page_id, diff, conn)
+    mark_embedded([deja_vectorisee.unit_id], "text-embedding-3-small", conn)
+
+    ids_en_attente = {unite.unit_id for unite in units_pending_embedding(conn)}
+
+    assert pas_encore_vectorisee.unit_id in ids_en_attente
+    assert deja_vectorisee.unit_id not in ids_en_attente

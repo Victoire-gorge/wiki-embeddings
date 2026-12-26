@@ -94,3 +94,41 @@ def delete_pages_by_title(titles: list[str], conn: psycopg.Connection) -> None:
             (titles,),
         )
         cur.execute("DELETE FROM pages WHERE title = ANY(%s)", (titles,))
+
+
+def fetch_page_context(
+    page_ids: list[int], conn: psycopg.Connection
+) -> dict[int, dict]:
+    """Lit `lang`/`page_type`/`production` pour un ensemble de pages.
+
+    Sert à l'étape 5 (`app.domain.vectorization`) : une unité ne connaît
+    que son `page_id`, pas les propriétés de sa page — nécessaires pour
+    construire son payload Qdrant (`build_payload`).
+
+    `properties -> 'production'` (et non `->>`) : rend directement
+    une valeur Python (`str`, `list[str]` ou `None` si absente), jsonb
+    étant décodé nativement par psycopg — pas besoin d'aplatir une
+    chaîne JSON à la main.
+
+    Parameters
+    ----------
+    page_ids : list[int]
+    conn : psycopg.Connection
+
+    Returns
+    -------
+    dict[int, dict]
+        `page_id -> {"lang", "page_type", "production"}`.
+    """
+    if not page_ids:
+        return {}
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT page_id, lang, page_type, properties -> 'production' "
+            "FROM pages WHERE page_id = ANY(%s)",
+            (page_ids,),
+        )
+        return {
+            row[0]: {"lang": row[1], "page_type": row[2], "production": row[3]}
+            for row in cur.fetchall()
+        }
