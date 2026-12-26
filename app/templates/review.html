@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Revue des doublons</title>
+  <style>
+    body { font-family: sans-serif; max-width: 1100px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.4rem; }
+    .candidat { border: 1px solid #ccc; border-radius: 6px; margin-bottom: 2rem; padding: 1rem; }
+    .entete { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 0.5rem; }
+    .score { font-size: 1.3rem; font-weight: bold; }
+    .meta { color: #666; font-size: 0.85rem; }
+    .pages { display: flex; gap: 2rem; margin: 0.5rem 0 1rem; }
+    .pages a { font-weight: bold; }
+    .preuve { display: flex; gap: 1rem; border-top: 1px solid #eee; padding-top: 0.75rem; margin-top: 0.75rem; }
+    .preuve .colonne { flex: 1; min-width: 0; }
+    .preuve .heading { font-style: italic; color: #444; margin-bottom: 0.25rem; }
+    .preuve .score-unite { color: #888; font-size: 0.8rem; margin-bottom: 0.5rem; }
+    .vide { color: #666; }
+  </style>
+</head>
+<body>
+  <h1>Revue des doublons{% if statut %} — statut : {{ statut }}{% endif %}</h1>
+
+  {% if not candidats %}
+    <p class="vide">Aucun candidat à revoir.</p>
+  {% endif %}
+
+  {% for candidat in candidats %}
+    <div class="candidat">
+      <div class="entete">
+        <span class="score">{{ "%.2f"|format(candidat.score) }}</span>
+        <span class="meta">
+          statut : {{ candidat.status }} · modèle : {{ candidat.model_name }}
+          · vu depuis le {{ candidat.first_seen_at.strftime("%Y-%m-%d") }}
+        </span>
+      </div>
+      <div class="pages">
+        <a href="{{ candidat.page_a.url }}" target="_blank" rel="noopener">{{ candidat.page_a.title }}</a>
+        <a href="{{ candidat.page_b.url }}" target="_blank" rel="noopener">{{ candidat.page_b.title }}</a>
+      </div>
+
+      {% for preuve in candidat.evidence %}
+        <div class="preuve">
+          <div class="colonne">
+            <div class="heading">{{ preuve.heading_a or "(tête de page)" }}</div>
+            <div class="score-unite">score : {{ "%.2f"|format(preuve.score) }}</div>
+            <div>{{ preuve.text_a }}</div>
+          </div>
+          <div class="colonne">
+            <div class="heading">{{ preuve.heading_b or "(tête de page)" }}</div>
+            <div class="score-unite">score : {{ "%.2f"|format(preuve.score) }}</div>
+            <div>{{ preuve.text_b }}</div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% endfor %}
+</body>
+</html>

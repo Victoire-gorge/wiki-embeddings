@@ -1,23 +1,28 @@
-"""Point d'entrée du service : sert les deux routes HTTP que n8n appelle
+"""Point d'entrée du service : sert les routes HTTP que n8n appelle
 (CLAUDE.md, « Le run incrémental doit être déclenchable de l'extérieur ») —
-déclencher un run incrémental, et consulter l'état du dernier run.
+déclencher un run incrémental, consulter l'état du dernier run — ainsi que
+la page de revue humaine des candidats de doublon.
 """
 
 import logging
+from pathlib import Path
 
 import psycopg
 import uvicorn
-from fastapi import BackgroundTasks, FastAPI, HTTPException
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
+from fastapi.templating import Jinja2Templates
 from qdrant_client import QdrantClient
 
 from app.config.settings import settings
 from app.domain.openai_embedding import OpenAIEmbeddingBackend
 from app.domain.pipeline import run_incremental
+from app.domain.review import fetch_review_candidates
 
 logging.basicConfig(level=settings.log_level)
 logger = logging.getLogger(__name__)
 
 app = FastAPI()
+templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 
 
 def _run_incremental_background() -> None:
@@ -81,6 +86,28 @@ def get_latest_run() -> dict:
         "watermark": watermark,
         "pages_scanned": pages_scanned,
     }
+
+
+@app.get("/review")
+def review(request: Request, statut: str | None = "new"):
+    """Page de revue humaine des candidats de doublon : score, liens des
+    deux pages, et les passages qui se ressemblent (lecture seule — la
+    décision se prend pour l'instant directement en base, voir
+    `app.domain.review`).
+
+    `statut` par défaut à `"new"` (candidats jamais vus) ; `?statut=` vide
+    ou toute autre valeur de `duplicate_candidates.status` les affiche
+    tous ou filtre différemment.
+    """
+    conn = psycopg.connect(settings.database_url)
+    try:
+        candidats = fetch_review_candidates(conn, status=statut or None)
+    finally:
+        conn.close()
+
+    return templates.TemplateResponse(
+        request, "review.html", {"candidats": candidats, "statut": statut}
+    )
 
 
 def main() -> None:

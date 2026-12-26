@@ -64,3 +64,80 @@ def test_get_runs_latest_renvoie_le_run_le_plus_recent(conn):
         with conn.cursor() as cur:
             cur.execute("DELETE FROM runs WHERE run_id = %s", (run_id,))
         conn.commit()
+
+
+def test_get_review_sans_candidat_affiche_un_message_vide():
+    client = TestClient(app_main.app)
+
+    response = client.get("/review?statut=merged")
+
+    assert response.status_code == 200
+    assert "Aucun candidat à revoir" in response.text
+
+
+def test_get_review_affiche_un_candidat_reel(conn):
+    with conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO pages (page_id, title, url, lang, namespace, "
+            "revision_id, wikitext) VALUES "
+            "(970001, 'Article A', 'https://x/a', 'fr', 0, 1, 't'), "
+            "(970002, 'Article B', 'https://x/b', 'fr', 0, 1, 't')"
+        )
+        cur.execute(
+            "INSERT INTO runs (status) VALUES ('success') RETURNING run_id"
+        )
+        run_id = cur.fetchone()[0]
+        cur.execute(
+            "INSERT INTO duplicate_candidates "
+            "(page_a, page_b, score, status, model_name, run_id) "
+            "VALUES (970001, 970002, 0.87, 'new', 'text-embedding-3-small', %s) "
+            "RETURNING candidate_id",
+            (run_id,),
+        )
+        candidate_id = cur.fetchone()[0]
+        cur.execute(
+            "INSERT INTO units (unit_id, page_id, unit_type, unit_index, "
+            "heading, text, content_hash, token_count) VALUES "
+            "(gen_random_uuid(), 970001, 'section', 0, 'Intro', 'texte A', 'ha', 1) "
+            "RETURNING unit_id"
+        )
+        unit_a = cur.fetchone()[0]
+        cur.execute(
+            "INSERT INTO units (unit_id, page_id, unit_type, unit_index, "
+            "heading, text, content_hash, token_count) VALUES "
+            "(gen_random_uuid(), 970002, 'section', 0, 'Intro', 'texte B', 'hb', 1) "
+            "RETURNING unit_id"
+        )
+        unit_b = cur.fetchone()[0]
+        unit_a, unit_b = sorted([unit_a, unit_b])
+        cur.execute(
+            "INSERT INTO candidate_evidence (candidate_id, unit_a, unit_b, score) "
+            "VALUES (%s, %s, %s, 0.87)",
+            (candidate_id, unit_a, unit_b),
+        )
+    conn.commit()
+
+    try:
+        client = TestClient(app_main.app)
+        response = client.get("/review")
+
+        assert response.status_code == 200
+        assert "Article A" in response.text
+        assert "Article B" in response.text
+        assert "0.87" in response.text
+        assert "texte A" in response.text
+        assert "texte B" in response.text
+    finally:
+        with conn.cursor() as cur:
+            cur.execute(
+                "DELETE FROM candidate_evidence WHERE candidate_id = %s",
+                (candidate_id,),
+            )
+            cur.execute(
+                "DELETE FROM duplicate_candidates WHERE candidate_id = %s",
+                (candidate_id,),
+            )
+            cur.execute("DELETE FROM units WHERE page_id IN (970001, 970002)")
+            cur.execute("DELETE FROM pages WHERE page_id IN (970001, 970002)")
+            cur.execute("DELETE FROM runs WHERE run_id = %s", (run_id,))
+        conn.commit()
