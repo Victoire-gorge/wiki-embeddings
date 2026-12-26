@@ -12,10 +12,10 @@
     .meta { color: #666; font-size: 0.85rem; }
     .pages { display: flex; gap: 2rem; margin: 0.5rem 0 1rem; }
     .pages a { font-weight: bold; }
-    .preuve { display: flex; gap: 1rem; border-top: 1px solid #eee; padding-top: 0.75rem; margin-top: 0.75rem; }
+    .preuve { display: flex; gap: 1rem; margin-bottom: 1rem; }
     .preuve .colonne { flex: 1; min-width: 0; }
     .preuve .heading { font-style: italic; color: #444; margin-bottom: 0.25rem; }
-    .preuve .score-unite { color: #888; font-size: 0.8rem; margin-bottom: 0.5rem; }
+    .score-unite { color: #888; font-size: 0.8rem; border-top: 1px solid #eee; padding-top: 0.75rem; margin-top: 0.75rem; }
     .vide { color: #666; }
   </style>
 </head>
@@ -29,7 +29,7 @@
   {% for candidat in candidats %}
     <div class="candidat">
       <div class="entete">
-        <span class="score">{{ "%.2f"|format(candidat.score) }}</span>
+        <span class="score">score de la page (max) : {{ "%.2f"|format(candidat.score) }}</span>
         <span class="meta">
           statut : {{ candidat.status }} · modèle : {{ candidat.model_name }}
           · vu depuis le {{ candidat.first_seen_at.strftime("%Y-%m-%d") }}
@@ -41,15 +41,14 @@
       </div>
 
       {% for preuve in candidat.evidence %}
+        <div class="score-unite">score de la paire d'unités : {{ "%.2f"|format(preuve.score) }}</div>
         <div class="preuve">
           <div class="colonne">
             <div class="heading">{{ preuve.heading_a or "(tête de page)" }}</div>
-            <div class="score-unite">score : {{ "%.2f"|format(preuve.score) }}</div>
             <div>{{ preuve.text_a }}</div>
           </div>
           <div class="colonne">
             <div class="heading">{{ preuve.heading_b or "(tête de page)" }}</div>
-            <div class="score-unite">score : {{ "%.2f"|format(preuve.score) }}</div>
             <div>{{ preuve.text_b }}</div>
           </div>
         </div>
