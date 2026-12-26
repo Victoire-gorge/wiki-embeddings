@@ -1,3 +1,5 @@
+import uuid
+
 from qdrant_client import QdrantClient
 from qdrant_client.http.models import FieldCondition, Filter, MatchValue, ScoredPoint
 
@@ -35,16 +37,17 @@ def build_neighbor_filter(exclude_page_id: int, lang: str | None = None) -> Filt
 def search_neighbors(
     client: QdrantClient,
     collection_name: str,
-    vector: Vector,
+    vector: Vector | uuid.UUID,
     exclude_page_id: int,
     limit: int,
     score_threshold: float,
     lang: str | None = None,
 ) -> list[ScoredPoint]:
-    """Cherche les unités les plus proches d'un vecteur dans Qdrant.
+    """Cherche les unités les plus proches d'un vecteur, ou d'une unité déjà
+    vectorisée, dans Qdrant.
 
     Non testé unitairement (pas de valeur à mocker un appel à Qdrant) ;
-    vérifié manuellement, voir notebooks/05.
+    vérifié manuellement contre le Qdrant local.
 
     `score_threshold` comme critère et `limit` comme garde-fou (CLAUDE.md,
     « Calibration ») : une unité qui atteint la limite est un signal à
@@ -54,8 +57,12 @@ def search_neighbors(
     ----------
     client : QdrantClient
     collection_name : str
-    vector : Vector
-        Vecteur de requête.
+    vector : Vector or uuid.UUID
+        Vecteur de requête, ou l'`unit_id` d'un point déjà présent dans la
+        collection — Qdrant cherche alors avec le vecteur stocké de ce
+        point, sans qu'il faille le relire côté appelant, et l'exclut
+        automatiquement de ses propres résultats (vérifié manuellement :
+        une unité n'apparaît jamais dans ses propres voisins).
     exclude_page_id : int
         Page à exclure des résultats (voir `build_neighbor_filter`).
     limit : int
