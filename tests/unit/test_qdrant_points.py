@@ -17,6 +17,20 @@ def test_build_payload_accepte_un_unit_type_different():
     assert payload["unit_type"] == "autre"
 
 
+def test_build_payload_omet_page_type_et_production_quand_absents():
+    payload = build_payload(page_id=42, lang="fr")
+    assert "page_type" not in payload
+    assert "production" not in payload
+
+
+def test_build_payload_inclut_page_type_et_production_quand_connus():
+    payload = build_payload(
+        page_id=42, lang="fr", page_type="Pratique", production=["Blé", "Maïs"]
+    )
+    assert payload["page_type"] == "Pratique"
+    assert payload["production"] == ["Blé", "Maïs"]
+
+
 def test_build_point_assemble_id_vecteur_et_payload():
     unit_id = uuid.uuid4()
     payload = build_payload(page_id=42, lang="fr")

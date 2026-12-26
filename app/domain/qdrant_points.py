@@ -7,17 +7,26 @@ from app.domain.embedding import Vector
 from app.domain.qdrant_collection import DENSE_VECTOR_NAME, PAYLOAD_FIELDS
 
 
-def build_payload(page_id: int, lang: str, unit_type: str = "section") -> dict:
+def build_payload(
+    page_id: int,
+    lang: str,
+    page_type: str | None = None,
+    production: str | list[str] | None = None,
+    unit_type: str = "section",
+) -> dict:
     """Construit le payload Qdrant d'une unité.
 
     `lang` est une propriété du wiki interrogé, pas du contenu de la page
     (CLAUDE.md : « colonne réelle : vient du wiki interrogé, pas des
-    propriétés ») — connue dès aujourd'hui, contrairement à `page_type` et
-    `production` qui viennent des propriétés SMW et n'existeront en Python
-    qu'aux étapes 1-2 (pas encore écrites), donc absentes d'ici pour
-    l'instant. Obligatoire, pas de défaut : une unité réelle a toujours une
-    langue connue, un défaut silencieux masquerait un appelant qui l'a
+    propriétés ») — obligatoire, pas de défaut : une unité réelle a toujours
+    une langue connue, un défaut silencieux masquerait un appelant qui l'a
     oubliée plutôt que de le signaler.
+
+    `page_type` et `production` sont optionnels, eux, parce que la page dont
+    vient l'unité peut réellement ne pas les avoir (CLAUDE.md : « chaque
+    propriété est optionnelle » — mesuré, `page_type` absent sur ~3 % des
+    pages). Omis du payload quand `None`, jamais stocké comme `null` : une
+    propriété absente de la page doit rester absente du payload.
 
     L'assertion vérifie que les clés restent un sous-ensemble de
     `PAYLOAD_FIELDS` (`qdrant_collection.py`) — la même liste sert à
@@ -32,6 +41,11 @@ def build_payload(page_id: int, lang: str, unit_type: str = "section") -> dict:
         Page à laquelle appartient l'unité.
     lang : str
         Langue du wiki interrogé (ex. `"fr"`).
+    page_type : str, optional
+        Propriété SMW `page_type` de la page, si elle existe.
+    production : str or list[str], optional
+        Propriété SMW `production` de la page, si elle existe (multivaluée
+        possible).
     unit_type : str, optional
         Discriminant du schéma d'unités. `"section"` en v1.
 
@@ -40,6 +54,10 @@ def build_payload(page_id: int, lang: str, unit_type: str = "section") -> dict:
     dict
     """
     payload = {"page_id": page_id, "lang": lang, "unit_type": unit_type}
+    if page_type is not None:
+        payload["page_type"] = page_type
+    if production is not None:
+        payload["production"] = production
     cles_inconnues = set(payload) - set(PAYLOAD_FIELDS)
     assert not cles_inconnues, f"clés hors de PAYLOAD_FIELDS : {cles_inconnues}"
     return payload
